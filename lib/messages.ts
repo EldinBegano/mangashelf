@@ -15,6 +15,8 @@ export type Message =
   | { type: 'save'; url: string; filename: string; incognito: boolean; replace?: boolean }
   /** Offscreen document → background: install Referer rules for a resolved chapter (Chrome only). */
   | { type: 'referer'; gallery: Gallery }
+  /** Offscreen document → background: fetch a page's HTML through an open tab of its site (Chrome only). */
+  | { type: 'fetch-in-tab'; url: string; incognito: boolean }
   /** Background → offscreen document: run a job (Chrome only). */
   | { type: 'job:start'; spec: JobSpec }
   /** Background → offscreen document: stop a job; replies whether it was running (Chrome only). */

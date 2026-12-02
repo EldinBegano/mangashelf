@@ -13,6 +13,7 @@ import {
 import { listen, type ScanFn, type ScanReply } from '@/lib/messages';
 import { folderPath, ownsFolder, pageNames, stemFromUrl } from '@/lib/naming';
 import { ensureRefererRules } from '@/lib/referer-rules';
+import { fetchHtmlInTab } from '@/lib/tab-fetch';
 import { cachedScan, cacheScan, forgetScan, richerScan } from '@/lib/scan-cache';
 import { getSettings } from '@/lib/settings';
 import type { ChapterRef, Gallery, JobSpec, MangadexQuality, SaveFormat, SeriesListing } from '@/lib/types';
@@ -106,6 +107,7 @@ export default defineBackground({
       'download-series': async ({ series, chapters, format, tabId }) =>
         startSeriesDownload(series, chapters, format, (await browser.tabs.get(tabId)).incognito),
       referer: ({ gallery }) => ensureRefererRules(gallery),
+      'fetch-in-tab': ({ url, incognito }) => fetchHtmlInTab(url, incognito),
       jobs: ({ incognito }) => listJobs(incognito),
       cancel: ({ id }) => cancelJob(id),
       retry: ({ id }) => retryJob(id),

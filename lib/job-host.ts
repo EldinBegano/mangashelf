@@ -5,6 +5,7 @@ import { canRetry, isActive as active, isRunning, JobList, retrySpec } from './j
 import { abortJob, initialProgress, runJob } from './job-runner';
 import { broadcast, send } from './messages';
 import { ensureRefererRules } from './referer-rules';
+import { fetchHtmlInTab } from './tab-fetch';
 import { getSettings } from './settings';
 import type { JobProgress, JobSpec } from './types';
 
@@ -240,6 +241,7 @@ async function launch(spec: JobSpec): Promise<void> {
         broadcast({ type: 'job:progress', progress: p });
       },
       prepare: ensureRefererRules,
+      fetchInTab: (url) => fetchHtmlInTab(url, spec.incognito),
     });
     return;
   }

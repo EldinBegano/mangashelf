@@ -17,6 +17,7 @@ listen({
       progress: (progress) => broadcast({ type: 'job:progress', progress }),
       // No declarativeNetRequest here.
       prepare: (gallery) => send({ type: 'referer', gallery }).then(() => {}),
+      fetchInTab: (url) => send<string>({ type: 'fetch-in-tab', url, incognito: spec.incognito }),
     });
   },
   'job:cancel': ({ id }) => abortJob(id),

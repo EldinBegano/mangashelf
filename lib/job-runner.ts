@@ -1,5 +1,5 @@
 import { ArchiveWriter, comicInfo } from './archive';
-import { fetchDocument, fetchJson, getExtractor } from './extractors';
+import { ChallengeError, fetchDocument, fetchJson, getExtractor, parseDocument } from './extractors';
 import { fetchImage } from './fetch-image';
 import { chapterLabel, imageSize, pageNames } from './naming';
 import { isStrip, pieceNames, splitStrip } from './strips';
@@ -15,7 +15,12 @@ export interface JobHooks {
   progress(p: JobProgress): void;
   /** Install what a resolved gallery's image hosts need (Referer rules) before fetching. */
   prepare?(gallery: Gallery): Promise<void>;
+  /** Fetch a page's HTML through an open tab of its site, for when Cloudflare blocks direct fetches. */
+  fetchInTab?(url: string): Promise<string>;
 }
+
+/** Sites whose Cloudflare check blocked a direct fetch: later chapters go straight through a tab. */
+const challenged = new Set<string>();
 
 /** Jobs running in this context, so they can be cancelled. */
 const running = new Map<string, AbortController>();
@@ -48,10 +53,21 @@ export function initialProgress(spec: JobSpec): JobProgress {
  * A stub spec from a series listing made real: the chapter's gallery fetched, its pages picked
  * (all, or the ones a retry asks for) and named.
  */
-export async function resolveSpec(spec: JobSpec): Promise<JobSpec> {
+export async function resolveSpec(spec: JobSpec, fetchInTab?: JobHooks['fetchInTab']): Promise<JobSpec> {
   const extractor = getExtractor(spec.gallery.extractor);
   if (!extractor?.resolve) throw new Error(`${spec.gallery.extractor} can't fetch chapters by itself`);
-  const gallery = await extractor.resolve(spec.gallery, { fetchJson, fetchDocument });
+  const fetchDoc = async (url: string) => {
+    const host = new URL(url).hostname;
+    if (fetchInTab && challenged.has(host)) return parseDocument(await fetchInTab(url));
+    try {
+      return await fetchDocument(url);
+    } catch (err) {
+      if (!(err instanceof ChallengeError) || !fetchInTab) throw err;
+      challenged.add(host);
+      return parseDocument(await fetchInTab(url));
+    }
+  };
+  const gallery = await extractor.resolve(spec.gallery, { fetchJson, fetchDocument: fetchDoc });
   if (gallery.pages.length === 0) throw new Error('No pages found in this chapter');
   const all = pageNames(gallery.pages.length);
   const pages = spec.pages.length ? spec.pages.filter((i) => i < gallery.pages.length) : [...gallery.pages.keys()];
@@ -64,7 +80,7 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
   running.set(spec.id, controller);
   if (spec.resolve) {
     try {
-      spec = await resolveSpec(spec);
+      spec = await resolveSpec(spec, hooks.fetchInTab);
       signal.throwIfAborted();
       await hooks.prepare?.(spec.gallery);
     } catch (err) {

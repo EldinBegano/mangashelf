@@ -28,13 +28,24 @@ export async function fetchJson<T>(url: string): Promise<T> {
 }
 
 /** Fetch an HTML page and parse it, with the site's cookies (Cloudflare clearance). */
+/** The site answered with its Cloudflare check instead of the page. */
+export class ChallengeError extends Error {
+  constructor() {
+    super('The site showed its Cloudflare check. Open one of its chapters in a tab, then retry.');
+  }
+}
+
+/** Parse fetched HTML; throws ChallengeError for a Cloudflare check. */
+export function parseDocument(html: string): Document {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  if (isChallengePage(doc)) throw new ChallengeError();
+  return doc;
+}
+
 export async function fetchDocument(url: string): Promise<Document> {
   const res = await fetch(url, { credentials: 'include' });
-  const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
   // Cloudflare answers its check with a 403; say what it is.
-  if (isChallengePage(doc)) {
-    throw new Error('The site showed its Cloudflare check. Open one of its chapters in a tab, then retry.');
-  }
+  const doc = parseDocument(await res.text());
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return doc;
 }
