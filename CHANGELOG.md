@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.1] - 2026-12-02
+
+### Changed
+- Downloading a chapter again replaces its files instead of adding copies like `001 (1).jpg`. Only when every chapter gets its own folder (the default); pages from the image picker on other sites still keep both
+- Settings follow you to other computers through Firefox Sync or Chrome sync
+
 ## [0.5.0] - 2026-12-02
 
 ### Added
