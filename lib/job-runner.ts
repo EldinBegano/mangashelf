@@ -1,8 +1,8 @@
 import { ArchiveWriter, comicInfo } from './archive';
 import { fetchDocument, fetchJson, getExtractor } from './extractors';
 import { fetchImage } from './fetch-image';
-import { chapterLabel, pageNames } from './naming';
-import { pieceNames, splitStrip } from './strips';
+import { chapterLabel, imageSize, pageNames } from './naming';
+import { isStrip, pieceNames, splitStrip } from './strips';
 import { unscramble } from './tiles';
 import type { Gallery, GalleryPage, JobProgress, JobSpec } from './types';
 
@@ -115,6 +115,9 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
     }
   };
 
+  /** Downloaded pages that are webtoon strips: a chapter mostly made of them is tagged "Long Strip". */
+  let strips = 0;
+
   const download = async (slot: number) => {
     const index = spec.pages[slot]!;
     const urlsOf = (p: GalleryPage) => [p.url, ...(p.fallbacks ?? [])];
@@ -130,6 +133,8 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
       image = await fetchImage(urlsOf(page), signal);
     }
     if (page.tiles) image = await unscramble(image, page.tiles);
+    const size = imageSize(image.data);
+    if (size && isStrip(size.width, size.height)) strips++;
     // A webtoon strip becomes several pages, "002-01", "002-02", …
     const pieces = (spec.splitStrips && (await splitStrip(image).catch(() => undefined))) || [image];
     const stems = pieces.length > 1 ? pieceNames(spec.names[slot]!, pieces.length) : [spec.names[slot]!];
@@ -168,7 +173,7 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
       progress.status = 'packing';
       report();
       if (spec.format === 'cbz') {
-        archive.add('ComicInfo.xml', new TextEncoder().encode(comicInfo(gallery, archive.count)));
+        archive.add('ComicInfo.xml', new TextEncoder().encode(comicInfo(gallery, archive.count, strips * 2 > progress.done)));
       }
       const type = spec.format === 'cbz' ? 'application/vnd.comicbook+zip' : 'application/zip';
       await save(archive.finish(type), `${spec.folder}.${spec.format}`);

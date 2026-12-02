@@ -22,7 +22,15 @@ const list = (values?: string[]) => values?.join(', ');
  * ComicInfo.xml (Anansi schema v2.1) understood by Komga, Kavita, YACReader, etc.
  * Fields follow the schema's sequence order, which strict parsers enforce.
  */
-export function comicInfo(g: Gallery, pageCount: number): string {
+/** Tag for chapters drawn as long vertical strips; MangaDex uses the same name. */
+export const LONG_STRIP = 'Long Strip';
+
+/**
+ * `longStrip`: most pages are webtoon strips. No reader switches its mode from ComicInfo, but the
+ * tag shows up in Komga, Kavita and Mihon (local source), where it can be filtered on.
+ */
+export function comicInfo(g: Gallery, pageCount: number, longStrip = false): string {
+  const tags = longStrip && !g.tags?.includes(LONG_STRIP) ? [...(g.tags ?? []), LONG_STRIP] : g.tags;
   const fields: Array<[string, string | number | undefined]> = [
     ['Title', g.title],
     ['Series', g.series],
@@ -34,7 +42,7 @@ export function comicInfo(g: Gallery, pageCount: number): string {
     ['Penciller', list(g.artists)],
     ['Translator', list(g.groups)],
     ['Genre', list(g.genres)],
-    ['Tags', list(g.tags)],
+    ['Tags', list(tags)],
     ['Web', g.sourceUrl],
     ['PageCount', pageCount],
     ['LanguageISO', g.language],

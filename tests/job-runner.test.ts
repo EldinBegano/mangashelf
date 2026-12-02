@@ -379,3 +379,36 @@ describe('runJob with webtoon strips', () => {
     expect(h.saved.map((s) => s.filename.split('/').pop())).toEqual(['001.png']);
   });
 });
+
+describe('Long Strip tag', () => {
+  const png = (width: number, height: number) => {
+    const b = new Uint8Array(64);
+    b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    new DataView(b.buffer).setUint32(16, width);
+    new DataView(b.buffer).setUint32(20, height);
+    return b;
+  };
+  const run = async (heights: number[]) => {
+    let i = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(png(800, heights[i++ % heights.length]!), { headers: { 'content-type': 'image/png' } })));
+    const h = hooks();
+    await runJob(spec({ format: 'cbz', pages: heights.map((_, j) => j), names: heights.map((_, j) => String(j + 1).padStart(3, '0')), concurrency: 1 }), h);
+    const files = unzipSync(new Uint8Array(await h.saved[0]!.blob.arrayBuffer()));
+    return new TextDecoder().decode(files['ComicInfo.xml']);
+  };
+
+  it('tags a chapter made of webtoon strips', async () => {
+    expect(await run([600, 14000, 14000])).toContain('Long Strip');
+  });
+
+  it('leaves ordinary pages untagged', async () => {
+    expect(await run([1200, 1200, 14000])).not.toContain('Long Strip');
+  });
+});
+
+describe('comicInfo Long Strip', () => {
+  it('adds the tag once', () => {
+    expect(comicInfo({ ...gallery, tags: ['Action'] }, 3, true)).toContain('<Tags>Action, Long Strip</Tags>');
+    expect(comicInfo({ ...gallery, tags: ['Long Strip'] }, 3, true)).toContain('<Tags>Long Strip</Tags>');
+  });
+});

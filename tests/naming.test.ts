@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chapterLabel, extensionFor, folderPath, ownsFolder, pageNames, sanitizeSegment, sniffImage, stemFromUrl } from '../lib/naming';
+import { chapterLabel, extensionFor, folderPath, imageSize, ownsFolder, pageNames, sanitizeSegment, sniffImage, stemFromUrl } from '../lib/naming';
 import type { Gallery } from '../lib/types';
 
 const gallery = (patch: Partial<Gallery> = {}): Gallery => ({
@@ -125,5 +125,43 @@ describe('sniffImage', () => {
 describe('stemFromUrl', () => {
   it('uses the decoded last path segment without extension', () => {
     expect(stemFromUrl('https://x/img/My%20Pic.png?w=1')).toBe('My Pic');
+  });
+});
+
+describe('imageSize', () => {
+  const bytes = (...parts: Array<string | number[]>) =>
+    new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
+  const be32 = (n: number) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+
+  it('reads PNG', () => {
+    expect(imageSize(bytes([0x89], 'PNG\r\n\x1a\n', be32(13), 'IHDR', be32(800), be32(14000)))).toEqual({ width: 800, height: 14000 });
+  });
+
+  it('reads GIF', () => {
+    expect(imageSize(bytes('GIF89a', [0x20, 0x03, 0x58, 0x02]))).toEqual({ width: 800, height: 600 });
+  });
+
+  it('reads lossy WebP', () => {
+    const b = bytes('RIFF', [0, 0, 0, 0], 'WEBPVP8 ', Array(10).fill(0), [0x20, 0x03, 0xb0, 0x36]);
+    expect(imageSize(b)).toEqual({ width: 800, height: 14000 });
+  });
+
+  it('reads extended WebP', () => {
+    const b = bytes('RIFF', [0, 0, 0, 0], 'WEBPVP8X', Array(8).fill(0), [0x1f, 0x03, 0, 0xaf, 0x36, 0]);
+    expect(imageSize(b)).toEqual({ width: 800, height: 14000 });
+  });
+
+  it('reads JPEG past other segments and fill bytes', () => {
+    const b = bytes([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xff, 0xc0, 0, 17, 8, 0x36, 0xb0, 0x03, 0x20, 3], Array(12).fill(0));
+    expect(imageSize(b)).toEqual({ width: 800, height: 14000 });
+  });
+
+  it('gives up on a broken JPEG instead of looping', () => {
+    expect(imageSize(bytes([0xff, 0xd8, 0xff, 0xe0, 0, 0], Array(20).fill(0)))).toBeUndefined();
+    expect(imageSize(bytes([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0x12, 0x34], Array(20).fill(0)))).toBeUndefined();
+  });
+
+  it('is undefined for unknown data', () => {
+    expect(imageSize(new Uint8Array(40))).toBeUndefined();
   });
 });

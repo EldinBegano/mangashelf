@@ -90,6 +90,48 @@ export function sniffImage(bytes: Uint8Array): { type: string; ext: string } | u
   return undefined;
 }
 
+/**
+ * Width and height from an image's header, without decoding it: PNG IHDR, GIF screen, WebP
+ * (lossy, lossless, extended) and JPEG start-of-frame. Undefined for other formats.
+ */
+export function imageSize(b: Uint8Array): { width: number; height: number } | undefined {
+  const u16be = (i: number) => (b[i]! << 8) | b[i + 1]!;
+  const u16le = (i: number) => b[i]! | (b[i + 1]! << 8);
+  const u24le = (i: number) => b[i]! | (b[i + 1]! << 8) | (b[i + 2]! << 16);
+  const type = sniffImage(b)?.ext;
+  if (type === 'png' && b.length >= 24) return { width: (u16be(16) << 16) | u16be(18), height: (u16be(20) << 16) | u16be(22) };
+  if (type === 'gif' && b.length >= 10) return { width: u16le(6), height: u16le(8) };
+  if (type === 'webp' && b.length >= 30) {
+    const chunk = String.fromCharCode(...b.subarray(12, 16));
+    if (chunk === 'VP8 ') return { width: u16le(26) & 0x3fff, height: u16le(28) & 0x3fff };
+    if (chunk === 'VP8L') {
+      const v = (b[21]! | (b[22]! << 8) | (b[23]! << 16) | (b[24]! << 24)) >>> 0;
+      return { width: (v & 0x3fff) + 1, height: ((v >>> 14) & 0x3fff) + 1 };
+    }
+    if (chunk === 'VP8X') return { width: u24le(24) + 1, height: u24le(27) + 1 };
+    return undefined;
+  }
+  if (type === 'jpg') {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return undefined;
+      const marker = b[i + 1]!;
+      if (marker === 0xff) {
+        i++; // fill byte
+        continue;
+      }
+      // Start of frame (not DHT, JPG, DAC): height then width.
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { width: u16be(i + 7), height: u16be(i + 5) };
+      }
+      const length = u16be(i + 2);
+      if (length < 2) return undefined;
+      i += 2 + length;
+    }
+  }
+  return undefined;
+}
+
 export function extensionFor(contentType: string | null, url: string): string {
   const type = contentType?.split(';')[0]?.trim().toLowerCase();
   const known = type && EXT_BY_TYPE[type];
