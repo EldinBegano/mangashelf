@@ -75,6 +75,10 @@ YACReader only opens comic files (CBZ, CBR, PDF), not loose images, so pick **CB
 than **Folder**. For Kavita and Komga, set the folder template in ⚙ to `{series}/{chapter}`
 so each series gets its own folder.
 
+### Webtoons
+
+Long strips (Asura etc.) need your reader's scroll mode: **Webtoon** in Kavita/Komga, **Long strip** in Mihon, continuous scroll in YACReader, fit width in image viewers.
+
 ## Supported sites
 
 - **Full support:** MangaDex, the Manganato family (Saiyanmanga, Manganami, MangaKakalot, MangaNelo) and Asura Scans, including whole series
