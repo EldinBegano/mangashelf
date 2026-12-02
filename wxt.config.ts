@@ -10,6 +10,10 @@ const forAmo = process.env.MANGASHELF_STORE === 'amo';
 
 export default defineConfig({
   modules: ['@wxt-dev/module-svelte'],
+  svelte: {
+    // Build markup with DOM calls instead of <template>.innerHTML, which the AMO validator flags.
+    vite: { compilerOptions: { fragments: 'tree' } },
+  },
   zip: forAmo
     ? {
         artifactTemplate: '{{name}}-{{version}}-amo.zip',
