@@ -10,7 +10,8 @@
   import { cachedScan, carrySelection } from '@/lib/scan-cache';
   import { getSettings, saveSettings } from '@/lib/settings';
   import { checkForUpdate, type UpdateInfo } from '@/lib/update-check';
-  import type { GalleryPage, JobProgress, MangadexQuality, SaveFormat } from '@/lib/types';
+  import type { ChapterRef, Gallery, GalleryPage, JobProgress, MangadexQuality, SaveFormat } from '@/lib/types';
+  import SeriesView from './SeriesView.svelte';
 
   let tabId = $state<number>();
   /** Private window: only private jobs are shown, and vice versa. */
@@ -39,6 +40,8 @@
   let latestScan = 0;
 
   const gallery = $derived(scan?.gallery);
+  /** A series page's chapter list, shown instead of pages. */
+  const listing = $derived(scan?.series);
   const isGeneric = $derived(gallery?.extractor === 'generic');
   const visible = $derived(
     (gallery?.pages ?? [])
@@ -54,6 +57,12 @@
 
   /** Put a scan on screen. A refresh of the one shown keeps what the user picked. */
   function show(result: ScanResult, refresh = false) {
+    if (!result.gallery) {
+      scan = result;
+      downloaded = undefined;
+      selected.clear();
+      return;
+    }
     const picks = refresh && touched && gallery ? carrySelection(gallery, result.gallery, selected) : undefined;
     // Shift-click ranges start from an index, which means another page once the count changes.
     if (gallery?.pages.length !== result.gallery.pages.length) anchor = undefined;
@@ -65,7 +74,7 @@
   }
 
   /** Private windows don't show the history, like they don't show normal-window jobs. */
-  async function lookUpHistory(g: ScanResult['gallery']) {
+  async function lookUpHistory(g: Gallery) {
     if (incognito) return;
     const key = chapterKey(g);
     const entry = await getEntry(key).catch(() => undefined);
@@ -73,7 +82,7 @@
   }
 
   /** Scan the tab. A refresh runs behind the scan already shown and keeps it if it fails. */
-  async function rescan(autoScroll = false, refresh = false) {
+  async function rescan(autoScroll = false, refresh = false, seriesLanguage?: string) {
     if (tabId === undefined) return;
     const id = ++latestScan;
     if (refresh) {
@@ -83,7 +92,7 @@
       error = '';
     }
     try {
-      const result = await send<ScanResult>({ type: 'scan', tabId, autoScroll, mangadexQuality: quality });
+      const result = await send<ScanResult>({ type: 'scan', tabId, autoScroll, mangadexQuality: quality, seriesLanguage });
       if (id === latestScan) show(result, refresh);
     } catch (err) {
       if (id !== latestScan) return;
@@ -129,6 +138,26 @@
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     }
+  }
+
+  async function downloadSeries(chapters: ChapterRef[]) {
+    if (!listing || tabId === undefined) return;
+    try {
+      await send({ type: 'download-series', series: $state.snapshot(listing), chapters: $state.snapshot(chapters), format, tabId });
+      jobs = await send<JobProgress[]>({ type: 'jobs', incognito });
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function setFormat(f: SaveFormat) {
+    format = f;
+    saveSettings({ format: f });
+  }
+
+  function changeLanguage(language: string) {
+    saveSettings({ seriesLanguage: language });
+    rescan(false, false, language);
   }
 
   async function jobAction(msg: Message) {
@@ -220,6 +249,13 @@
           {downloaded.format === 'folder' ? 'a folder' : downloaded.format.toUpperCase()}{#if downloaded.failed.length}, {downloaded.failed.length} page{downloaded.failed.length === 1 ? '' : 's'} failed{/if}
         </div>
       {/if}
+    {:else if listing}
+      <div class="site">{listing.site}</div>
+      <h1 title={listing.series}>{listing.series}</h1>
+      <div class="meta">
+        <span>{listing.chapters.length} chapters</span>
+        {#if refreshing}<span class="refreshing"> · updating…</span>{/if}
+      </div>
     {:else}
       <h1>mangashelf</h1>
     {/if}
@@ -239,6 +275,8 @@
 
   {#if loading}
     <p class="status">Scanning page…</p>
+  {:else if listing}
+    <SeriesView series={listing} {incognito} {format} onFormat={setFormat} onLanguage={changeLanguage} onDownload={downloadSeries} />
   {:else if gallery}
     <div class="toolbar">
       <button onclick={() => selectAll(true)}>All</button>
@@ -278,7 +316,7 @@
     <footer>
       <div class="segmented" role="radiogroup" aria-label="Save as">
         {#each ['folder', 'zip', 'cbz'] as const as f}
-          <button class:on={format === f} role="radio" aria-checked={format === f} onclick={() => { format = f; saveSettings({ format: f }); }}>
+          <button class:on={format === f} role="radio" aria-checked={format === f} onclick={() => setFormat(f)}>
             {f === 'folder' ? 'Folder' : f.toUpperCase()}
           </button>
         {/each}
@@ -300,9 +338,9 @@
           <div class="job-head">
             <span class="job-label" title={job.label}>{job.label}</span>
             <span class="job-status">
-              {#if job.status === 'packing'}packing…{:else if job.status === 'error'}{job.error ?? 'failed'}{:else if job.status === 'cancelled'}cancelled{:else}{job.done}/{job.total}{/if}
+              {#if job.status === 'queued'}queued{:else if job.status === 'running' && job.total === 0}finding pages…{:else if job.status === 'packing'}packing…{:else if job.status === 'error'}{job.error ?? 'failed'}{:else if job.status === 'cancelled'}cancelled{:else}{job.done}/{job.total}{/if}
             </span>
-            {#if job.status === 'running' || job.status === 'packing'}
+            {#if job.status === 'queued' || job.status === 'running' || job.status === 'packing'}
               <button class="mini" onclick={() => jobAction({ type: 'cancel', id: job.id })} title="Stop this download">Cancel</button>
             {/if}
             {#if canRetry(job)}

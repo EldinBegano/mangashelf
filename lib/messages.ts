@@ -1,16 +1,20 @@
 import { browser } from 'wxt/browser';
 import type { ScanResult } from './extractors';
-import type { ExtractOptions, Gallery, JobProgress, JobSpec, MangadexQuality, SaveFormat } from './types';
+import type { ChapterRef, ExtractOptions, Gallery, JobProgress, JobSpec, MangadexQuality, SaveFormat, SeriesListing } from './types';
 
 export type Message =
-  | { type: 'scan'; tabId: number; autoScroll?: boolean; mangadexQuality?: MangadexQuality }
+  | { type: 'scan'; tabId: number; autoScroll?: boolean; mangadexQuality?: MangadexQuality; seriesLanguage?: string }
   | { type: 'download'; gallery: Gallery; pages: number[]; format: SaveFormat; tabId: number }
+  /** Queue one job per chapter, in the given order. */
+  | { type: 'download-series'; series: SeriesListing; chapters: ChapterRef[]; format: SaveFormat; tabId: number }
   | { type: 'jobs'; incognito: boolean }
   | { type: 'cancel'; id: string }
   /** Download a finished job's failed pages again (the whole archive for ZIP/CBZ). */
   | { type: 'retry'; id: string }
   /** Offscreen document → background: write a blob URL to disk (Chrome only). */
   | { type: 'save'; url: string; filename: string; incognito: boolean; replace?: boolean }
+  /** Offscreen document → background: install Referer rules for a resolved chapter (Chrome only). */
+  | { type: 'referer'; gallery: Gallery }
   /** Background → offscreen document: run a job (Chrome only). */
   | { type: 'job:start'; spec: JobSpec }
   /** Background → offscreen document: stop a job; replies whether it was running (Chrome only). */

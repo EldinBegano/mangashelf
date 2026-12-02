@@ -1,12 +1,18 @@
 import { browser, type Browser } from 'wxt/browser';
 import { downloadAndWait } from './downloads';
 import { recordJob } from './history';
-import { canRetry, isActive as active, JobList, retrySpec } from './job-list';
+import { canRetry, isActive as active, isRunning, JobList, retrySpec } from './job-list';
 import { abortJob, initialProgress, runJob } from './job-runner';
 import { broadcast, send } from './messages';
 import { ensureRefererRules } from './referer-rules';
 import { getSettings } from './settings';
 import type { JobProgress, JobSpec } from './types';
+
+/**
+ * Jobs downloading at once; more wait as `queued`. Each fetches `concurrency` pages at a time,
+ * so this keeps a queued series from opening dozens of connections to one server.
+ */
+export const MAX_RUNNING_JOBS = 2;
 
 const jobs = new JobList();
 let restoring: Promise<void> | undefined;
@@ -16,6 +22,8 @@ function restore(): Promise<void> {
   restoring ??= (async () => {
     const stored = await browser.storage.session?.get(['jobs', 'specs']).catch(() => undefined);
     jobs.restore((stored?.jobs as JobProgress[] | undefined) ?? [], (stored?.specs as JobSpec[] | undefined) ?? []);
+    // A queue left by a stopped service worker carries on.
+    queueMicrotask(() => void pump());
   })();
   return restoring;
 }
@@ -29,6 +37,7 @@ export async function recordProgress(p: JobProgress): Promise<void> {
   if (!active(p.status) && (before === undefined || active(before))) ended(p);
   if (!active(p.status)) closeOffscreenWhenIdle();
   updateBadge();
+  if (!isRunning(p.status)) void pump();
 }
 
 export async function listJobs(incognito: boolean): Promise<JobProgress[]> {
@@ -55,9 +64,10 @@ function updateBadge(): void {
   const running = jobs.persistable().filter((j) => active(j.status));
   let text = needsAttention ? '!' : '';
   if (running.length) {
+    // Queued jobs and chapters still being looked up have no pages yet.
     const total = running.reduce((n, j) => n + j.total, 0);
     const done = running.reduce((n, j) => n + j.done + j.failed.length, 0);
-    text = `${Math.floor((done / total) * 100)}%`;
+    text = total ? `${Math.floor((done / total) * 100)}%` : '…';
   }
   if (text === badgeText) return;
   badgeText = text;
@@ -163,15 +173,58 @@ async function sendWithRetry(spec: JobSpec): Promise<void> {
   }
 }
 
+/** Queue a job; it starts once fewer than MAX_RUNNING_JOBS are running. */
+export async function startJob(spec: JobSpec): Promise<void> {
+  await restore();
+  jobs.remember(spec);
+  browser.storage.session?.set({ specs: jobs.persistableSpecs() }).catch(() => {});
+  await recordProgress({ ...initialProgress(spec), status: 'queued' });
+  await pump();
+}
+
+let pumping: Promise<void> | undefined;
+let pumpAgain = false;
+
+/** Start queued jobs while there is room. A call during a run makes it look once more. */
+function pump(): Promise<void> {
+  if (pumping) {
+    pumpAgain = true;
+    return pumping;
+  }
+  pumping = (async () => {
+    try {
+      do {
+        pumpAgain = false;
+        await startQueued();
+      } while (pumpAgain);
+    } finally {
+      pumping = undefined;
+    }
+  })();
+  return pumping;
+}
+
+async function startQueued(): Promise<void> {
+  while (jobs.runningCount() < MAX_RUNNING_JOBS) {
+    const spec = jobs.queued()[0];
+    if (!spec) return;
+    // Counted as running from here on, so the next round picks another job.
+    jobs.record({ ...initialProgress(spec), status: 'running' });
+    try {
+      await launch(spec);
+    } catch (err) {
+      const failed: JobProgress = { ...initialProgress(spec), status: 'error', error: err instanceof Error ? err.message : String(err) };
+      await recordProgress(failed);
+      broadcast({ type: 'job:progress', progress: failed });
+    }
+  }
+}
+
 /**
  * Chrome: the service worker can be stopped mid-job, so jobs run in an offscreen document.
  * Firefox: the persistent MV2 background page runs them directly.
  */
-export async function startJob(spec: JobSpec): Promise<void> {
-  await restore();
-  jobs.remember(spec);
-  await recordProgress(initialProgress(spec));
-  browser.storage.session?.set({ specs: jobs.persistableSpecs() }).catch(() => {});
+async function launch(spec: JobSpec): Promise<void> {
   if (import.meta.env.FIREFOX) {
     void runJob(spec, {
       async save(blob, filename) {
@@ -186,6 +239,7 @@ export async function startJob(spec: JobSpec): Promise<void> {
         void recordProgress(p);
         broadcast({ type: 'job:progress', progress: p });
       },
+      prepare: ensureRefererRules,
     });
     return;
   }
@@ -196,10 +250,13 @@ export async function startJob(spec: JobSpec): Promise<void> {
 export async function cancelJob(id: string): Promise<void> {
   const stopped = import.meta.env.FIREFOX ? abortJob(id) : await send<boolean>({ type: 'job:cancel', id }).catch(() => false);
   if (stopped) return;
-  // Nothing runs it any more (e.g. the offscreen document is gone), so only the list is out of date.
+  // Still queued, or nothing runs it any more (e.g. the offscreen document is gone).
   await restore();
   const p = jobs.get(id);
-  if (p && active(p.status)) await recordProgress({ ...p, status: 'cancelled' });
+  if (!p || !active(p.status)) return;
+  const cancelled: JobProgress = { ...p, status: 'cancelled' };
+  await recordProgress(cancelled);
+  broadcast({ type: 'job:progress', progress: cancelled });
 }
 
 export async function retryJob(id: string): Promise<void> {
@@ -209,8 +266,8 @@ export async function retryJob(id: string): Promise<void> {
   const spec = jobs.spec(id);
   if (!spec) throw new Error('This download can no longer be retried. Start it again from the page.');
   const next = retrySpec(spec, p);
-  // Mark it running right away so a second click does nothing.
-  jobs.record(initialProgress(next));
+  // Mark it queued right away so a second click does nothing.
+  jobs.record({ ...initialProgress(next), status: 'queued' });
   await ensureRefererRules(next.gallery);
   await startJob(next);
 }

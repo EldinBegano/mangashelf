@@ -7,6 +7,13 @@ const MANGADEX_URL = 'https://mangadex.org/chapter/aacc7c69-798c-4e0c-a237-87e8b
 const MANGANAMI_URL = 'https://www.manganami.com/manga/berserk/chapter-164';
 const empty = () => htmlDocument('<html><body></body></html>');
 
+/** A scan that must be a chapter, not a series listing. */
+async function scanChapter(...args: Parameters<typeof scanDocument>) {
+  const result = await scanDocument(...args);
+  if (!result.gallery) throw new Error('Expected a chapter scan');
+  return { gallery: result.gallery, warning: result.warning };
+}
+
 describe('pickExtractor', () => {
   it.each([
     [MANGADEX_URL, 'mangadex'],
@@ -29,7 +36,7 @@ describe('mangadex', () => {
   });
 
   it('builds the chapter from the API', async () => {
-    const { gallery, warning } = await scanDocument(MANGADEX_URL, empty(), options, fetchJson);
+    const { gallery, warning } = await scanChapter(MANGADEX_URL, empty(), options, fetchJson);
     expect(warning).toBeUndefined();
     expect(gallery).toMatchObject({
       extractor: 'mangadex',
@@ -47,7 +54,7 @@ describe('mangadex', () => {
   });
 
   it('fills in series metadata for ComicInfo', async () => {
-    const { gallery } = await scanDocument(MANGADEX_URL, empty(), options, fetchJson);
+    const { gallery } = await scanChapter(MANGADEX_URL, empty(), options, fetchJson);
     expect(gallery).toMatchObject({
       originalLanguage: 'ja',
       writers: ['Kusaba Michiteru'],
@@ -63,19 +70,19 @@ describe('mangadex', () => {
 
   it('still scans the chapter when the series request fails', async () => {
     const partial = routes({ '/chapter/': 'mangadex-chapter.json', '/at-home/server/': 'mangadex-at-home.json' });
-    const { gallery, warning } = await scanDocument(MANGADEX_URL, empty(), options, partial);
+    const { gallery, warning } = await scanChapter(MANGADEX_URL, empty(), options, partial);
     expect(warning).toBeUndefined();
     expect(gallery.writers).toBeUndefined();
     expect(gallery.pages).toHaveLength(19);
   });
 
   it('uses data-saver files when asked', async () => {
-    const { gallery } = await scanDocument(MANGADEX_URL, empty(), { ...options, mangadexQuality: 'data-saver' }, fetchJson);
+    const { gallery } = await scanChapter(MANGADEX_URL, empty(), { ...options, mangadexQuality: 'data-saver' }, fetchJson);
     expect(gallery.pages[0]!.url).toContain('/data-saver/706b5aaec8d1e8872f59b61ceabc4998/');
   });
 
   it('refreshes expired page URLs', async () => {
-    const { gallery } = await scanDocument(MANGADEX_URL, empty(), options, fetchJson);
+    const { gallery } = await scanChapter(MANGADEX_URL, empty(), options, fetchJson);
     const fresh = await pickExtractor(new URL(MANGADEX_URL)).refresh!(gallery, fetchJson);
     expect(fresh.map((p) => p.url)).toEqual(gallery.pages.map((p) => p.url));
   });
@@ -123,7 +130,7 @@ describe('generic', () => {
   });
 
   it('preselects only the reader pages', async () => {
-    const { gallery } = await scanDocument('https://example.com/read/1', doc(), options, routes({}));
+    const { gallery } = await scanChapter('https://example.com/read/1', doc(), options, routes({}));
     expect(gallery.extractor).toBe('generic');
     expect(gallery.pages).toHaveLength(11);
     expect(gallery.preselect?.map((i) => gallery.pages[i]!.url)).toEqual(
@@ -140,7 +147,7 @@ describe('generic', () => {
 describe('manganato', () => {
   it('takes every image of the chapter reader, in order', async () => {
     const doc = htmlDocument(fixture('manganato-chapter.html'));
-    const { gallery } = await scanDocument(MANGANAMI_URL, doc, options, routes({}));
+    const { gallery } = await scanChapter(MANGANAMI_URL, doc, options, routes({}));
     expect(gallery).toMatchObject({
       extractor: 'manganato',
       site: 'manganami',
@@ -154,13 +161,13 @@ describe('manganato', () => {
   });
 
   it('guesses the reader when the template changes', async () => {
-    const { gallery } = await scanDocument(MANGANAMI_URL, htmlDocument(fixture('reader.html')), options, routes({}));
+    const { gallery } = await scanChapter(MANGANAMI_URL, htmlDocument(fixture('reader.html')), options, routes({}));
     expect(gallery.extractor).toBe('manganato');
     expect(gallery.pages).toHaveLength(4);
   });
 
   it('falls back to the generic scan with a warning when no reader is found', async () => {
-    const { gallery, warning } = await scanDocument(MANGANAMI_URL, empty(), options, routes({}));
+    const { gallery, warning } = await scanChapter(MANGANAMI_URL, empty(), options, routes({}));
     expect(gallery.extractor).toBe('generic');
     expect(warning).toMatch(/^manganato: No chapter images found/);
   });

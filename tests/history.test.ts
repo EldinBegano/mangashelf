@@ -4,6 +4,7 @@ import {
   chapterKey,
   clearHistory,
   deleteEntries,
+  downloadedKeys,
   exportHistory,
   getEntry,
   groupBySeries,
@@ -92,6 +93,13 @@ describe('historyEntry', () => {
 });
 
 describe('IndexedDB store', () => {
+  it('tells which chapters were downloaded', async () => {
+    await recordJob(spec(), progress());
+    const keys = await downloadedKeys(['https://example.com/read/2', 'https://example.com/read/9']);
+    expect([...keys]).toEqual(['https://example.com/read/2']);
+    expect(await downloadedKeys([])).toEqual(new Set());
+  });
+
   it('records, reads, lists newest first and deletes', async () => {
     await recordJob(spec(), progress());
     const other = { ...gallery, chapter: '3', sourceUrl: 'https://example.com/read/3' };

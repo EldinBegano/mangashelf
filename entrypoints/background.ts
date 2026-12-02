@@ -15,15 +15,15 @@ import { folderPath, pageNames, stemFromUrl } from '@/lib/naming';
 import { ensureRefererRules } from '@/lib/referer-rules';
 import { cachedScan, cacheScan, forgetScan, richerScan } from '@/lib/scan-cache';
 import { getSettings } from '@/lib/settings';
-import type { Gallery, MangadexQuality, SaveFormat } from '@/lib/types';
-import type { ScanResult } from '@/lib/extractors';
+import type { ChapterRef, Gallery, JobSpec, MangadexQuality, SaveFormat, SeriesListing } from '@/lib/types';
+import { chapterStub, type ScanResult } from '@/lib/extractors';
 
 const MENU_IMAGE = 'mangashelf-image';
 const MENU_PAGE = 'mangashelf-page';
 
-async function scanTab(tabId: number, autoScroll = false, quality?: MangadexQuality): Promise<ScanResult> {
+async function scanTab(tabId: number, autoScroll = false, quality?: MangadexQuality, seriesLanguage?: string): Promise<ScanResult> {
   const settings = await getSettings();
-  const options = { minSize: settings.minSize, mangadexQuality: quality ?? settings.mangadexQuality };
+  const options = { minSize: settings.minSize, mangadexQuality: quality ?? settings.mangadexQuality, seriesLanguage: seriesLanguage ?? settings.seriesLanguage };
   const tab = await browser.tabs.get(tabId);
   await browser.scripting.executeScript({ target: { tabId }, files: ['/content-scripts/scanner.js'] });
   const [injection] = await browser.scripting.executeScript({
@@ -40,7 +40,7 @@ async function scanTab(tabId: number, autoScroll = false, quality?: MangadexQual
     result = richerScan((await cachedScan(tabId, tab.url, options))?.result, reply);
     void cacheScan(tabId, tab.url, options, result);
   }
-  await ensureRefererRules(result.gallery);
+  if (result.gallery) await ensureRefererRules(result.gallery);
   return result;
 }
 
@@ -71,13 +71,37 @@ async function startDownload(
   return spec.id;
 }
 
+/** One queued job per chapter; each fetches its pages when its turn comes. */
+async function startSeriesDownload(series: SeriesListing, chapters: ChapterRef[], format: SaveFormat, incognito: boolean) {
+  if (chapters.length === 0) throw new Error('No chapters selected');
+  const settings = await getSettings();
+  for (const ref of chapters) {
+    const gallery = chapterStub(series, ref);
+    const spec: JobSpec = {
+      id: crypto.randomUUID(),
+      gallery,
+      pages: [],
+      format,
+      folder: folderPath(settings.baseFolder, settings.folderTemplate, gallery),
+      names: [],
+      concurrency: settings.concurrency,
+      incognito,
+      resolve: true,
+    };
+    await startJob(spec);
+  }
+}
+
 export default defineBackground({
   persistent: true,
   main() {
     listen({
-      scan: ({ tabId, autoScroll, mangadexQuality }) => scanTab(tabId, autoScroll, mangadexQuality),
+      scan: ({ tabId, autoScroll, mangadexQuality, seriesLanguage }) => scanTab(tabId, autoScroll, mangadexQuality, seriesLanguage),
       download: async ({ gallery, pages, format, tabId }) =>
         startDownload(gallery, pages, format, (await browser.tabs.get(tabId)).incognito),
+      'download-series': async ({ series, chapters, format, tabId }) =>
+        startSeriesDownload(series, chapters, format, (await browser.tabs.get(tabId)).incognito),
+      referer: ({ gallery }) => ensureRefererRules(gallery),
       jobs: ({ incognito }) => listJobs(incognito),
       cancel: ({ id }) => cancelJob(id),
       retry: ({ id }) => retryJob(id),
@@ -116,6 +140,7 @@ export default defineBackground({
           await startDownload(gallery, [0], 'folder', incognito, [stemFromUrl(info.srcUrl)], true);
         } else if (info.menuItemId === MENU_PAGE && tab?.id !== undefined) {
           const { gallery } = await scanTab(tab.id);
+          if (!gallery) throw new Error('This is a series page; pick chapters in the popup');
           const settings = await getSettings();
           await startDownload(gallery, gallery.preselect ?? gallery.pages.map((_, i) => i), settings.format, incognito);
         }

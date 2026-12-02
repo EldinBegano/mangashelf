@@ -15,6 +15,8 @@ listen({
         }
       },
       progress: (progress) => broadcast({ type: 'job:progress', progress }),
+      // No declarativeNetRequest here.
+      prepare: (gallery) => send({ type: 'referer', gallery }).then(() => {}),
     });
   },
   'job:cancel': ({ id }) => abortJob(id),

@@ -302,3 +302,40 @@ describe('ArchiveWriter', () => {
     expect(unzipSync(bytes)).toEqual({});
   });
 });
+
+describe('runJob with a series chapter', () => {
+  const stub: Gallery = { extractor: 'manganato', site: 'manganami', series: 'Berserk', chapter: '2', sourceUrl: 'https://www.manganami.com/manga/berserk/chapter-2', pages: [] };
+  const resolved: Gallery = { ...gallery, extractor: 'manganato' };
+  const seriesSpec = (patch: Partial<JobSpec> = {}) => spec({ gallery: stub, pages: [], names: [], resolve: true, ...patch });
+
+  it('fetches the chapter first, then downloads all its pages', async () => {
+    const { manganato } = await import('../lib/extractors/manganato');
+    const resolve = vi.spyOn(manganato, 'resolve').mockResolvedValue(resolved);
+    stubFetch();
+    const h = hooks();
+    const prepare = vi.fn(async () => {});
+    const result = await runJob(seriesSpec(), { ...h, prepare });
+    expect(resolve).toHaveBeenCalledWith(stub, expect.anything());
+    expect(prepare).toHaveBeenCalledWith(resolved);
+    expect(result).toMatchObject({ status: 'done', done: 3, total: 3 });
+    expect(h.saved.map((s) => s.filename.split('/').pop()).sort()).toEqual(['001.png', '002.png', '003.png']);
+  });
+
+  it('a retry downloads only the failed pages, with their numbers', async () => {
+    const { manganato } = await import('../lib/extractors/manganato');
+    vi.spyOn(manganato, 'resolve').mockResolvedValue(resolved);
+    stubFetch();
+    const h = hooks();
+    await runJob(seriesSpec({ pages: [2] }), h);
+    expect(h.saved.map((s) => s.filename.split('/').pop())).toEqual(['003.png']);
+  });
+
+  it('fails the job when the chapter cannot be fetched', async () => {
+    const { manganato } = await import('../lib/extractors/manganato');
+    vi.spyOn(manganato, 'resolve').mockRejectedValue(new Error('HTTP 503'));
+    const h = hooks();
+    const result = await runJob(seriesSpec(), h);
+    expect(result).toMatchObject({ status: 'error', error: 'HTTP 503', total: 0 });
+    expect(h.updates.at(-1)).toMatchObject({ status: 'error' });
+  });
+});

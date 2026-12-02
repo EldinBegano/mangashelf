@@ -1,4 +1,4 @@
-import type { ExtractCtx, ExtractOptions, Extractor, Gallery } from '../types';
+import type { ChapterRef, ExtractCtx, ExtractOptions, Extractor, Gallery, SeriesListing } from '../types';
 import { generic } from './generic';
 import { mangadex } from './mangadex';
 import { manganato } from './manganato';
@@ -10,6 +10,11 @@ export function pickExtractor(url: URL): Extractor {
   return EXTRACTORS.find((e) => e.matches(url)) ?? generic;
 }
 
+/** The adapter that lists chapters on this series page, if any. */
+export function pickSeriesExtractor(url: URL): Extractor | undefined {
+  return EXTRACTORS.find((e) => e.listChapters && e.matchesSeries?.(url));
+}
+
 export function getExtractor(id: string): Extractor | undefined {
   return EXTRACTORS.find((e) => e.id === id);
 }
@@ -19,6 +24,18 @@ export async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return res.json() as Promise<T>;
+}
+
+/** Fetch an HTML page and parse it, with the site's cookies (Cloudflare clearance). */
+export async function fetchDocument(url: string): Promise<Document> {
+  const res = await fetch(url, { credentials: 'include' });
+  const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+  // Cloudflare answers its check with a 403; say what it is.
+  if (isChallengePage(doc)) {
+    throw new Error('The site showed its Cloudflare check. Open one of its chapters in a tab, then retry.');
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  return doc;
 }
 
 /**
@@ -33,10 +50,36 @@ export function isChallengePage(doc: Document): boolean {
   );
 }
 
-export interface ScanResult {
-  gallery: Gallery;
-  /** Set when the site adapter failed and the generic scan was used instead. */
-  warning?: string;
+/** A chapter's pages, or a series page's chapter list. */
+export type ScanResult =
+  | {
+      gallery: Gallery;
+      series?: undefined;
+      /** Set when the site adapter failed and the generic scan was used instead. */
+      warning?: string;
+    }
+  | { series: SeriesListing; gallery?: undefined; warning?: undefined };
+
+/**
+ * A listed chapter as a gallery without pages: enough for its folder name, job label and
+ * history key. The job fetches the rest with the extractor's `resolve`.
+ */
+export function chapterStub(listing: SeriesListing, ref: ChapterRef): Gallery {
+  return {
+    extractor: listing.extractor,
+    site: listing.site,
+    series: listing.series,
+    originalLanguage: listing.originalLanguage,
+    referer: listing.referer,
+    volume: ref.volume,
+    chapter: ref.chapter,
+    title: ref.title,
+    language: ref.language,
+    groups: ref.groups,
+    sourceUrl: ref.sourceUrl,
+    refresh: ref.refresh,
+    pages: [],
+  };
 }
 
 export async function scanDocument(
@@ -49,9 +92,18 @@ export async function scanDocument(
     throw new Error('The site is still showing its Cloudflare check. Wait until the page loads, then try again.');
   }
   const ctx: ExtractCtx = { url: new URL(href), document, options, fetchJson: fetcher };
+  const lister = pickSeriesExtractor(ctx.url);
+  let listWarning: string | undefined;
+  if (lister) {
+    try {
+      return { series: await lister.listChapters!(ctx) };
+    } catch (err) {
+      listWarning = `${lister.id}: ${err instanceof Error ? err.message : String(err)}. Showing all page images instead.`;
+    }
+  }
   const extractor = pickExtractor(ctx.url);
   try {
-    return { gallery: await extractor.extract(ctx) };
+    return { gallery: await extractor.extract(ctx), ...(listWarning && { warning: listWarning }) };
   } catch (err) {
     if (extractor === generic) throw err;
     const warning = `${extractor.id}: ${err instanceof Error ? err.message : String(err)}. Showing all page images instead.`;

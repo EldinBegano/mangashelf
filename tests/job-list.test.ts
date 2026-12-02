@@ -77,6 +77,29 @@ describe('JobList', () => {
   });
 });
 
+describe('queue', () => {
+  it('never drops queued or running jobs to stay under the limit', () => {
+    const list = new JobList();
+    list.record({ ...job('queued', false), status: 'queued' });
+    list.record({ ...job('running', false), status: 'running' });
+    for (let i = 0; i < 30; i++) list.record(job(`done-${i}`, false));
+    const ids = list.list(false).map((j) => j.id);
+    expect(ids).toHaveLength(20);
+    expect(ids).toContain('queued');
+    expect(ids).toContain('running');
+    expect(list.runningCount()).toBe(1);
+  });
+
+  it('hands out queued jobs oldest first', () => {
+    const list = new JobList();
+    for (const id of ['a', 'b', 'c']) {
+      list.remember(jobSpec(id));
+      list.record({ ...job(id, false), status: id === 'a' ? 'running' : 'queued' });
+    }
+    expect(list.queued().map((s) => s.id)).toEqual(['b', 'c']);
+  });
+});
+
 describe('retry', () => {
   it('is offered for failed jobs and finished jobs with failed pages', () => {
     expect(canRetry({ ...job('a', false), failed: [2] })).toBe(true);
@@ -90,6 +113,16 @@ describe('retry', () => {
     const next = retrySpec(jobSpec('a'), { ...job('a', false), failed: [4, 1] });
     expect(next).toMatchObject({ pages: [1, 4], names: ['002', '005'] });
     expect(next.replace).toBeUndefined();
+  });
+
+  it('re-resolves a series chapter for just its failed pages', () => {
+    const next = retrySpec(jobSpec('a', { resolve: true, pages: [], names: [] }), { ...job('a', false), failed: [4, 1] });
+    expect(next).toMatchObject({ pages: [1, 4], names: [], resolve: true });
+  });
+
+  it('re-resolves all of a series chapter that failed outright', () => {
+    const next = retrySpec(jobSpec('a', { resolve: true, pages: [], names: [] }), { ...job('a', false), status: 'error' });
+    expect(next).toMatchObject({ pages: [], resolve: true });
   });
 
   it('rebuilds a whole archive and replaces the partial one', () => {

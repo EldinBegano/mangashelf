@@ -47,6 +47,31 @@ export interface ExtractOptions {
   mangadexQuality: MangadexQuality;
   /** Images whose known width or height is below this many pixels are dropped. */
   minSize: number;
+  /** Series pages: list chapters in this language when the site has it (MangaDex). */
+  seriesLanguage?: string;
+}
+
+/** One chapter on a series page: what is known before its pages are fetched. */
+export type ChapterRef = Pick<Gallery, 'volume' | 'chapter' | 'title' | 'language' | 'groups' | 'sourceUrl' | 'refresh'> & {
+  /** Page count, when the listing says. */
+  pageCount?: number;
+  /** What the series page calls it, for display only (the folder name doesn't use it). */
+  name?: string;
+};
+
+/** A series page's chapter list. */
+export interface SeriesListing {
+  extractor: string;
+  site: string;
+  series: string;
+  sourceUrl: string;
+  originalLanguage?: string;
+  referer?: string;
+  /** Languages the series has chapters in (MangaDex), and the one listed. */
+  languages?: string[];
+  language?: string;
+  /** In reading order. */
+  chapters: ChapterRef[];
 }
 
 export interface ExtractCtx {
@@ -56,12 +81,26 @@ export interface ExtractCtx {
   fetchJson<T>(url: string): Promise<T>;
 }
 
+export interface ResolveCtx {
+  fetchJson: ExtractCtx['fetchJson'];
+  /** Fetch and parse an HTML page; throws on a Cloudflare check page. */
+  fetchDocument(url: string): Promise<Document>;
+}
+
 export interface Extractor {
   id: string;
   matches(url: URL): boolean;
   extract(ctx: ExtractCtx): Promise<Gallery>;
   /** Re-resolve page URLs (same order) when they expire mid-download. */
   refresh?(gallery: Gallery, fetchJson: ExtractCtx['fetchJson']): Promise<GalleryPage[]>;
+  /** A series page whose chapters `listChapters` can list. */
+  matchesSeries?(url: URL): boolean;
+  listChapters?(ctx: ExtractCtx): Promise<SeriesListing>;
+  /**
+   * The full gallery of a listed chapter (see `chapterStub`), fetched without a tab. Runs where
+   * jobs run: Firefox's background page or Chrome's offscreen document, both with a DOM.
+   */
+  resolve?(stub: Gallery, ctx: ResolveCtx): Promise<Gallery>;
 }
 
 export type SaveFormat = 'folder' | 'zip' | 'cbz';
@@ -79,6 +118,8 @@ export interface Settings {
   mangadexQuality: MangadexQuality;
   /** Show a desktop notification when a job ends (needs the optional notifications permission). */
   notify: boolean;
+  /** Language last picked for a MangaDex series' chapter list. */
+  seriesLanguage?: string;
 }
 
 export interface JobSpec {
@@ -98,9 +139,15 @@ export interface JobSpec {
   replace?: boolean;
   /** Leave it out of the download history (single images from the context menu). */
   noHistory?: boolean;
+  /**
+   * `gallery` is a stub from a series listing without pages: the runner fetches the chapter
+   * first. `pages` then picks from what it finds (empty: all) and `names` is filled in.
+   */
+  resolve?: boolean;
 }
 
-export type JobStatus = 'running' | 'packing' | 'done' | 'error' | 'cancelled';
+/** `queued`: waiting for a free slot, see `MAX_RUNNING_JOBS`. */
+export type JobStatus = 'queued' | 'running' | 'packing' | 'done' | 'error' | 'cancelled';
 
 export interface JobProgress {
   id: string;

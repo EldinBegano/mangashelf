@@ -62,7 +62,7 @@ export async function cachedScan(
   const entry = stored?.[key(tabId)] as Entry | undefined;
   if (!entry || entry.url !== url || !sameOptions(entry.options, options)) return undefined;
   // The generic picker reads the live page, which keeps changing as images lazy-load.
-  const fresh = entry.result.gallery.extractor !== 'generic' && now - entry.at < SCAN_TTL_MS;
+  const fresh = entry.result.gallery?.extractor !== 'generic' && now - entry.at < SCAN_TTL_MS;
   return { result: entry.result, fresh };
 }
 
@@ -77,7 +77,7 @@ export function forgetScan(tabId: number): void {
  */
 export function richerScan(previous: ScanResult | undefined, fresh: ScanResult): ScanResult {
   const [old, now] = [previous?.gallery, fresh.gallery];
-  if (old?.extractor !== 'generic' || now.extractor !== 'generic' || old.pages.length <= now.pages.length) return fresh;
+  if (old?.extractor !== 'generic' || now?.extractor !== 'generic' || old.pages.length <= now.pages.length) return fresh;
   const known = new Set(old.pages.map((p) => p.url));
   return now.pages.every((p) => known.has(p.url)) ? previous! : fresh;
 }

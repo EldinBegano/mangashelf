@@ -1,8 +1,8 @@
 import { ArchiveWriter, comicInfo } from './archive';
-import { fetchJson, getExtractor } from './extractors';
+import { fetchDocument, fetchJson, getExtractor } from './extractors';
 import { fetchImage } from './fetch-image';
-import { chapterLabel } from './naming';
-import type { GalleryPage, JobProgress, JobSpec } from './types';
+import { chapterLabel, pageNames } from './naming';
+import type { Gallery, GalleryPage, JobProgress, JobSpec } from './types';
 
 /** Re-resolve page URLs at most this often (MangaDex at-home URLs last about 15 minutes). */
 const REFRESH_INTERVAL_MS = 60_000;
@@ -11,6 +11,8 @@ export interface JobHooks {
   /** Persist one file under the downloads folder; resolves with its download id once it is written. */
   save(blob: Blob, filename: string): Promise<number | undefined | void>;
   progress(p: JobProgress): void;
+  /** Install what a resolved gallery's image hosts need (Referer rules) before fetching. */
+  prepare?(gallery: Gallery): Promise<void>;
 }
 
 /** Jobs running in this context, so they can be cancelled. */
@@ -40,11 +42,41 @@ export function initialProgress(spec: JobSpec): JobProgress {
   };
 }
 
+/**
+ * A stub spec from a series listing made real: the chapter's gallery fetched, its pages picked
+ * (all, or the ones a retry asks for) and named.
+ */
+export async function resolveSpec(spec: JobSpec): Promise<JobSpec> {
+  const extractor = getExtractor(spec.gallery.extractor);
+  if (!extractor?.resolve) throw new Error(`${spec.gallery.extractor} can't fetch chapters by itself`);
+  const gallery = await extractor.resolve(spec.gallery, { fetchJson, fetchDocument });
+  if (gallery.pages.length === 0) throw new Error('No pages found in this chapter');
+  const all = pageNames(gallery.pages.length);
+  const pages = spec.pages.length ? spec.pages.filter((i) => i < gallery.pages.length) : [...gallery.pages.keys()];
+  return { ...spec, gallery, pages, names: pages.map((i) => all[i]!), resolve: false };
+}
+
 export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgress> {
-  const { gallery } = spec;
   const controller = new AbortController();
   const { signal } = controller;
   running.set(spec.id, controller);
+  if (spec.resolve) {
+    try {
+      spec = await resolveSpec(spec);
+      signal.throwIfAborted();
+      await hooks.prepare?.(spec.gallery);
+    } catch (err) {
+      running.delete(spec.id);
+      const failed: JobProgress = {
+        ...initialProgress(spec),
+        status: signal.aborted ? 'cancelled' : 'error',
+        ...(!signal.aborted && { error: err instanceof Error ? err.message : String(err) }),
+      };
+      hooks.progress(failed);
+      return failed;
+    }
+  }
+  const { gallery } = spec;
   const progress = initialProgress(spec);
   const save = async (blob: Blob, filename: string) => {
     progress.downloadId = (await hooks.save(blob, filename)) ?? progress.downloadId;
@@ -83,14 +115,15 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
   const download = async (slot: number) => {
     const index = spec.pages[slot]!;
     const urlsOf = (p: GalleryPage) => [p.url, ...(p.fallbacks ?? [])];
+    let page = pages[index]!;
     let image;
     try {
-      image = await fetchImage(urlsOf(pages[index]!), signal);
+      image = await fetchImage(urlsOf(page), signal);
     } catch (err) {
       if (signal.aborted) throw err;
-      const fresh = await refresh()?.catch(() => undefined);
-      const page = fresh?.[index];
-      if (!page) throw err;
+      const fresh = (await refresh()?.catch(() => undefined))?.[index];
+      if (!fresh) throw err;
+      page = fresh;
       image = await fetchImage(urlsOf(page), signal);
     }
     const name = `${spec.names[slot]}.${image.ext}`;

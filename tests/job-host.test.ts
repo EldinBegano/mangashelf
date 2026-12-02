@@ -13,11 +13,13 @@ const offscreen = {
     open = false;
   }),
 };
+// job:cancel finds nothing running: queued jobs are cancelled by the host itself.
+const sendMessage = vi.fn(async (msg: { type: string }) => ({ ok: true, value: msg.type === 'job:cancel' ? false : undefined }));
 const browserMock = {
   offscreen,
   runtime: {
     getContexts: async () => (open ? [{ contextType: 'OFFSCREEN_DOCUMENT' }] : []),
-    sendMessage: async () => ({ ok: true, value: undefined }),
+    sendMessage,
     getURL: (path: string) => path,
   },
   storage: {
@@ -53,6 +55,7 @@ beforeEach(async () => {
   open = false;
   offscreen.createDocument.mockClear();
   offscreen.closeDocument.mockClear();
+  sendMessage.mockClear();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -93,6 +96,33 @@ describe('offscreen document', () => {
     await host.startJob(b);
     expect(open).toBe(true);
     expect(offscreen.createDocument).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('queue', () => {
+  const starts = () => sendMessage.mock.calls.filter(([m]) => (m as { type: string }).type === 'job:start').map(([m]) => (m as unknown as { spec: JobSpec }).spec.id);
+
+  it('runs MAX_RUNNING_JOBS jobs at a time and starts the next as one ends', async () => {
+    const all = Array.from({ length: host.MAX_RUNNING_JOBS + 2 }, spec);
+    for (const s of all) await host.startJob(s);
+    expect(starts()).toEqual(all.slice(0, host.MAX_RUNNING_JOBS).map((s) => s.id));
+    const listed = await host.listJobs(false);
+    expect(listed.filter((j) => j.status === 'queued')).toHaveLength(2);
+
+    await host.recordProgress(finished(all[0]!));
+    await vi.waitFor(() => expect(starts()).toHaveLength(host.MAX_RUNNING_JOBS + 1));
+    expect(starts().at(-1)).toBe(all[host.MAX_RUNNING_JOBS]!.id);
+  });
+
+  it('cancels a queued job without starting it', async () => {
+    const all = Array.from({ length: host.MAX_RUNNING_JOBS + 1 }, spec);
+    for (const s of all) await host.startJob(s);
+    const waiting = all.at(-1)!;
+    await host.cancelJob(waiting.id);
+    expect((await host.listJobs(false)).find((j) => j.id === waiting.id)?.status).toBe('cancelled');
+    await host.recordProgress(finished(all[0]!));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(starts()).not.toContain(waiting.id);
   });
 });
 

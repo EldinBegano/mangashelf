@@ -1,9 +1,13 @@
 import type { JobProgress, JobSpec, JobStatus } from './types';
 
+/** Finished jobs kept in the list; queued and running ones are never dropped. */
 const MAX_JOBS = 20;
 
-/** Still downloading or packing. */
-export const isActive = (status?: JobStatus) => status === 'running' || status === 'packing';
+/** Downloading or packing right now. */
+export const isRunning = (status?: JobStatus) => status === 'running' || status === 'packing';
+
+/** Not over yet: running, or waiting its turn. */
+export const isActive = (status?: JobStatus) => isRunning(status) || status === 'queued';
 
 /**
  * Latest progress per job, plus the spec it ran with (for retries). Jobs started from a
@@ -16,11 +20,27 @@ export class JobList {
 
   record(p: JobProgress): void {
     this.jobs.set(p.id, p);
-    while (this.jobs.size > MAX_JOBS) {
-      const oldest = this.jobs.keys().next().value!;
-      this.jobs.delete(oldest);
-      this.specs.delete(oldest);
+    let over = this.jobs.size - MAX_JOBS;
+    for (const [id, job] of this.jobs) {
+      if (over <= 0) break;
+      if (isActive(job.status)) continue;
+      this.jobs.delete(id);
+      this.specs.delete(id);
+      over--;
     }
+  }
+
+  /** How many jobs are downloading or packing. */
+  runningCount(): number {
+    return [...this.jobs.values()].filter((j) => isRunning(j.status)).length;
+  }
+
+  /** Waiting jobs that can start (their spec is known), oldest first. */
+  queued(): JobSpec[] {
+    return [...this.jobs.values()].flatMap((j) => {
+      const spec = j.status === 'queued' ? this.specs.get(j.id) : undefined;
+      return spec ? [spec] : [];
+    });
   }
 
   get(id: string): JobProgress | undefined {
@@ -78,5 +98,7 @@ export function retrySpec(spec: JobSpec, p: JobProgress): JobSpec {
   // An archive can't be patched, so it is rebuilt and replaces the partial one.
   if (spec.format !== 'folder') return { ...spec, replace: true };
   const pages = p.failed.length ? [...p.failed].sort((a, b) => a - b) : spec.pages;
+  // Pages and names of a series chapter come from resolving it again.
+  if (spec.resolve) return { ...spec, pages, names: [] };
   return { ...spec, pages, names: pages.map((i) => spec.names[spec.pages.indexOf(i)]!) };
 }

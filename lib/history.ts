@@ -118,7 +118,8 @@ export function historyEntry(spec: JobSpec, p: JobProgress, previous?: HistoryEn
     sourceUrl: g.sourceUrl,
     format: spec.format,
     path: spec.format === 'folder' ? spec.folder : `${spec.folder}.${spec.format}`,
-    total: sameJob && spec.format === 'folder' ? previous.total : spec.pages.length,
+    // From the progress: a series chapter's spec only learns its pages when the job runs.
+    total: sameJob && spec.format === 'folder' ? previous.total : p.total,
     failed: [...p.failed].sort((a, b) => a - b),
     downloadedAt: now,
     downloadId: p.downloadId ?? (sameJob ? previous.downloadId : undefined),
@@ -128,6 +129,14 @@ export function historyEntry(spec: JobSpec, p: JobProgress, previous?: HistoryEn
 
 export async function getEntry(key: string): Promise<HistoryEntry | undefined> {
   return transaction('readonly', (s) => done(s.get(key) as IDBRequest<HistoryEntry | undefined>));
+}
+
+/** Which of these chapter keys are in the history. */
+export async function downloadedKeys(keys: string[]): Promise<Set<string>> {
+  return transaction('readonly', async (s) => {
+    const found = await Promise.all(keys.map((k) => done(s.getKey(k))));
+    return new Set(keys.filter((_, i) => found[i] !== undefined));
+  });
 }
 
 /** Record a finished job. Returns the entry written, if any. */
