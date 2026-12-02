@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.3] - 2026-12-02
+
+### Fixed
+- Saiyanmanga series downloads blocked by Cloudflare: chapters are fetched through an open tab of the site
+- AMO "unsafe innerHTML" warning
+
 ## [0.5.2] - 2026-12-02
 
 ### Added
