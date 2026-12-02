@@ -1,6 +1,14 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveWriter, comicInfo } from '../lib/archive';
+import type { FetchedImage } from '../lib/fetch-image';
+
+// No OffscreenCanvas in tests: a test can say how a strip is cut.
+const strips = vi.hoisted(() => ({ split: undefined as undefined | ((image: FetchedImage) => FetchedImage[] | undefined) }));
+vi.mock('../lib/strips', async (actual) => ({
+  ...(await actual<typeof import('../lib/strips')>()),
+  splitStrip: async (image: FetchedImage) => strips.split?.(image),
+}));
 import { abortJob, runJob } from '../lib/job-runner';
 import type { Gallery, JobProgress, JobSpec } from '../lib/types';
 
@@ -55,6 +63,7 @@ function hooks() {
 }
 
 afterEach(() => {
+  strips.split = undefined;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -337,5 +346,36 @@ describe('runJob with a series chapter', () => {
     const result = await runJob(seriesSpec(), h);
     expect(result).toMatchObject({ status: 'error', error: 'HTTP 503', total: 0 });
     expect(h.updates.at(-1)).toMatchObject({ status: 'error' });
+  });
+});
+
+describe('runJob with webtoon strips', () => {
+  const piece = (n: number): FetchedImage => ({ data: new Uint8Array([n]), type: 'image/webp', ext: 'webp' });
+
+  it('saves each piece of a strip as its own page', async () => {
+    stubFetch();
+    strips.split = (image) => (image.data.length ? [piece(1), piece(2), piece(3)] : undefined);
+    const h = hooks();
+    const result = await runJob(spec({ pages: [0], names: ['001'], splitStrips: true }), h);
+    expect(result).toMatchObject({ status: 'done', done: 1 });
+    expect(h.saved.map((s) => s.filename.split('/').pop())).toEqual(['001-01.webp', '001-02.webp', '001-03.webp']);
+  });
+
+  it('keeps pieces in reading order inside an archive', async () => {
+    stubFetch();
+    let call = 0;
+    strips.split = () => (++call === 1 ? [piece(1), piece(2)] : undefined);
+    const h = hooks();
+    await runJob(spec({ format: 'cbz', pages: [0, 2], names: ['001', '003'], concurrency: 1, splitStrips: true }), h);
+    const files = Object.keys(unzipSync(new Uint8Array(await h.saved[0]!.blob.arrayBuffer())));
+    expect(files).toEqual(['001-01.webp', '001-02.webp', '003.png', 'ComicInfo.xml']);
+  });
+
+  it('leaves strips alone when splitting is off', async () => {
+    stubFetch();
+    strips.split = () => [piece(1), piece(2)];
+    const h = hooks();
+    await runJob(spec({ pages: [0], names: ['001'] }), h);
+    expect(h.saved.map((s) => s.filename.split('/').pop())).toEqual(['001.png']);
   });
 });

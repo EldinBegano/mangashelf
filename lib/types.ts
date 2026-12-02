@@ -127,6 +127,8 @@ export interface Settings {
   mangadexQuality: MangadexQuality;
   /** Show a desktop notification when a job ends (needs the optional notifications permission). */
   notify: boolean;
+  /** Cut webtoon strips (much taller than wide) into pages that fit a screen. */
+  splitStrips: boolean;
   /** Language last picked for a MangaDex series' chapter list. */
   seriesLanguage?: string;
 }
@@ -151,6 +153,8 @@ export interface JobSpec {
   replace?: boolean;
   /** Leave it out of the download history (single images from the context menu). */
   noHistory?: boolean;
+  /** Cut webtoon strips into screen-sized pages (see lib/strips.ts). */
+  splitStrips?: boolean;
   /**
    * `gallery` is a stub from a series listing without pages: the runner fetches the chapter
    * first. `pages` then picks from what it finds (empty: all) and `names` is filled in.

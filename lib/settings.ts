@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minSize: 300,
   mangadexQuality: 'data',
   notify: false,
+  splitStrips: false,
 };
 
 type Stored = Partial<Settings> | undefined;

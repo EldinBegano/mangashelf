@@ -2,6 +2,7 @@ import { ArchiveWriter, comicInfo } from './archive';
 import { fetchDocument, fetchJson, getExtractor } from './extractors';
 import { fetchImage } from './fetch-image';
 import { chapterLabel, pageNames } from './naming';
+import { pieceNames, splitStrip } from './strips';
 import { unscramble } from './tiles';
 import type { Gallery, GalleryPage, JobProgress, JobSpec } from './types';
 
@@ -101,15 +102,16 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
 
   // Archive pages go in slot order; ones that finish early wait here for the pages before them.
   const archive = spec.format === 'folder' ? undefined : new ArchiveWriter();
-  const waiting = new Map<number, { name: string; data: Uint8Array<ArrayBuffer> } | null>();
+  type Entry = { name: string; data: Uint8Array<ArrayBuffer> };
+  const waiting = new Map<number, Entry[]>();
   let nextSlot = 0;
-  const settle = (slot: number, entry: { name: string; data: Uint8Array<ArrayBuffer> } | null) => {
+  const settle = (slot: number, entries: Entry[]) => {
     if (!archive) return;
-    waiting.set(slot, entry);
+    waiting.set(slot, entries);
     for (; waiting.has(nextSlot); nextSlot++) {
-      const ready = waiting.get(nextSlot);
+      const ready = waiting.get(nextSlot)!;
       waiting.delete(nextSlot);
-      if (ready) archive.add(ready.name, ready.data);
+      for (const e of ready) archive.add(e.name, e.data);
     }
   };
 
@@ -128,21 +130,24 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
       image = await fetchImage(urlsOf(page), signal);
     }
     if (page.tiles) image = await unscramble(image, page.tiles);
-    const name = `${spec.names[slot]}.${image.ext}`;
+    // A webtoon strip becomes several pages, "002-01", "002-02", …
+    const pieces = (spec.splitStrips && (await splitStrip(image).catch(() => undefined))) || [image];
+    const stems = pieces.length > 1 ? pieceNames(spec.names[slot]!, pieces.length) : [spec.names[slot]!];
+    const entries = pieces.map((p, i) => ({ name: `${stems[i]}.${p.ext}`, data: p.data, type: p.type }));
     if (spec.format === 'folder') {
-      await save(new Blob([image.data], { type: image.type }), `${spec.folder}/${name}`);
-      return null;
+      for (const e of entries) await save(new Blob([e.data], { type: e.type }), `${spec.folder}/${e.name}`);
+      return [];
     }
-    return { name, data: image.data };
+    return entries.map(({ name, data }) => ({ name, data }));
   };
 
   let next = 0;
   const worker = async () => {
     while (next < spec.pages.length && !signal.aborted) {
       const slot = next++;
-      let entry = null;
+      let entries: Entry[] = [];
       try {
-        entry = await download(slot);
+        entries = await download(slot);
         progress.done++;
       } catch (err) {
         if (signal.aborted) break;
@@ -150,7 +155,7 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
         console.warn(`[mangashelf] page ${index + 1} failed`, err);
         progress.failed.push(index);
       }
-      settle(slot, entry);
+      settle(slot, entries);
       report();
     }
   };
