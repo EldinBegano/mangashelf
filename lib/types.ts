@@ -144,7 +144,10 @@ export interface JobSpec {
   concurrency: number;
   /** Started from a private window: kept out of history and storage. */
   incognito: boolean;
-  /** Overwrite files of the same name instead of adding " (1)" (a retried archive replaces the partial one). */
+  /**
+   * Overwrite files of the same name instead of adding " (1)": a chapter downloaded again, or a
+   * retried archive replacing the partial one.
+   */
   replace?: boolean;
   /** Leave it out of the download history (single images from the context menu). */
   noHistory?: boolean;

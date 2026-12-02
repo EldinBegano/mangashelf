@@ -49,6 +49,15 @@ export function folderPath(baseFolder: string, template: string, g: Gallery): st
   return [...base, ...segments].join('/');
 }
 
+/**
+ * Whether the folder (or archive) belongs to this chapter alone, so downloading the chapter again
+ * may replace its files instead of adding "001 (1).jpg" copies. Not for the generic picker, whose
+ * pages have no chapter identity, nor for templates that put several chapters in one folder.
+ */
+export function ownsFolder(template: string, g: Pick<Gallery, 'extractor' | 'chapter'>): boolean {
+  return g.extractor !== 'generic' && !!g.chapter && /\{(?:chapter|number)(?::0+)?\}/.test(template);
+}
+
 /** Zero-padded page stems: 001, 002, … (wider when there are 1000+ pages). */
 export function pageNames(count: number): string[] {
   const width = Math.max(3, String(count).length);

@@ -11,7 +11,7 @@ import {
   startJob,
 } from '@/lib/job-host';
 import { listen, type ScanFn, type ScanReply } from '@/lib/messages';
-import { folderPath, pageNames, stemFromUrl } from '@/lib/naming';
+import { folderPath, ownsFolder, pageNames, stemFromUrl } from '@/lib/naming';
 import { ensureRefererRules } from '@/lib/referer-rules';
 import { cachedScan, cacheScan, forgetScan, richerScan } from '@/lib/scan-cache';
 import { getSettings } from '@/lib/settings';
@@ -65,6 +65,7 @@ async function startDownload(
     concurrency: settings.concurrency,
     incognito,
     noHistory,
+    replace: ownsFolder(settings.folderTemplate, gallery),
   };
   await ensureRefererRules(gallery);
   await startJob(spec);
@@ -87,6 +88,7 @@ async function startSeriesDownload(series: SeriesListing, chapters: ChapterRef[]
       concurrency: settings.concurrency,
       incognito,
       resolve: true,
+      replace: ownsFolder(settings.folderTemplate, gallery),
     };
     await startJob(spec);
   }

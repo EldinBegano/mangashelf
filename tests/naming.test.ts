@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chapterLabel, extensionFor, folderPath, pageNames, sanitizeSegment, sniffImage, stemFromUrl } from '../lib/naming';
+import { chapterLabel, extensionFor, folderPath, ownsFolder, pageNames, sanitizeSegment, sniffImage, stemFromUrl } from '../lib/naming';
 import type { Gallery } from '../lib/types';
 
 const gallery = (patch: Partial<Gallery> = {}): Gallery => ({
@@ -70,6 +70,20 @@ describe('folderPath', () => {
   it('allows a nested or empty base folder', () => {
     expect(folderPath('comics/manga/', '{series}', gallery())).toBe('comics/manga/Lost Man');
     expect(folderPath('', '{series}', gallery())).toBe('Lost Man');
+  });
+});
+
+describe('ownsFolder', () => {
+  const chapter = { extractor: 'mangadex', chapter: '12' };
+
+  it.each([
+    ['{site}/{series}/{chapter}', chapter, true],
+    ['{series}/{number:000}', chapter, true],
+    ['{site}/{series}', chapter, false],
+    ['{site}/{series}/{chapter}', { extractor: 'generic', chapter: '12' }, false],
+    ['{site}/{series}/{chapter}', { extractor: 'mangadex', chapter: undefined }, false],
+  ])('%s, %o → %s', (template, g, expected) => {
+    expect(ownsFolder(template, g)).toBe(expected);
   });
 });
 
