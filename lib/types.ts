@@ -6,6 +6,15 @@ export interface GalleryPage {
   thumb?: string;
   width?: number;
   height?: number;
+  /** The image is cut into a grid of shuffled tiles; the job puts them back. */
+  tiles?: TileGrid;
+}
+
+/** Tile `i` of the served image belongs at grid position `order[i]` (row-major). */
+export interface TileGrid {
+  order: number[];
+  cols: number;
+  rows: number;
 }
 
 export interface Gallery {

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0] - 2026-12-02
+
+### Added
+- Download a whole series or a range of chapters: on a MangaDex, Manganato-family or Asura Scans series page, the popup lists the chapters with **All**, **New** (not downloaded yet) and a chapter-number range, plus a language picker for MangaDex. Each chapter is queued and fetches its pages when its turn comes
+- Support for Saiyanmanga (Manganato's new address), and the site's newer reader layout
+- Support for Asura Scans: chapter and series pages, with scrambled pages put back together. Chapters locked for subscribers aren't listed
+
+### Changed
+- At most two downloads run at once; the rest wait as **queued** and can be cancelled before they start
+- MangaDex page servers are asked for at most 40 chapters a minute, as their API rules require
+
 ## [0.4.0] - 2026-11-21
 
 ### Added

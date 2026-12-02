@@ -1,6 +1,6 @@
 # Supported sites
 
-Last checked: 2026-10-29. Sites change often, so a site that works today can break later.
+Last checked: 2026-12-02. Sites change often, so a site that works today can break later.
 
 ## Full support
 
@@ -9,11 +9,14 @@ directly.
 
 | Site | Pages to open |
 |---|---|
-| [MangaDex](https://mangadex.org) | Chapter pages (`/chapter/…`) |
-| [Manganato](https://www.manganato.gg) | Chapter pages (`/manga/<name>/chapter-<n>`) |
-| [Manganami](https://www.manganami.com) (also natomanga.com) | Chapter pages |
-| [MangaKakalot](https://www.kakamanga.com) (also mangakakalot.gg) | Chapter pages |
-| [MangaNelo](https://www.nelomanga.net) | Chapter pages |
+| [MangaDex](https://mangadex.org) | Chapter pages (`/chapter/…`), series pages (`/title/…`) |
+| [Saiyanmanga](https://www.saiyanmanga.com) (Manganato's current home; also manganato.gg, natomanga.com) | Chapter pages (`/manga/<name>/chapter-<n>`), series pages (`/manga/<name>`) |
+| [Manganami](https://www.manganami.com) | Chapter and series pages |
+| [MangaKakalot](https://www.kakamanga.com) (also mangakakalot.gg) | Chapter and series pages |
+| [MangaNelo](https://www.nelomanga.net) | Chapter and series pages |
+| [Asura Scans](https://asurascans.com) | Chapter pages (`/comics/<name>/chapter/<n>`), series pages (`/comics/<name>`). Scrambled pages are put back together. Chapters locked for subscribers are left out. |
+
+On a series page the popup lists the chapters to download instead of page images.
 
 ## Works with the image picker
 
@@ -24,7 +27,6 @@ them. Other images on the page (covers, banners) are listed but left unticked.
 |---|---|
 | [Webtoons](https://www.webtoons.com) | Episode pages |
 | [Weeb Central](https://weebcentral.com) | Chapter pages |
-| [Asura Scans](https://asurascans.com) | Chapter pages |
 | [MangaRead](https://www.mangaread.org) | Chapter pages. Other sites built on the same WordPress manga theme (Madara) should work the same way. |
 | [Imgur](https://imgur.com) | Pictures only, not videos or GIFs. For long albums, use **Scroll & rescan**. |
 | [Wikipedia](https://www.wikipedia.org) | Article images |

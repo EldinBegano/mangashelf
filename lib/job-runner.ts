@@ -2,6 +2,7 @@ import { ArchiveWriter, comicInfo } from './archive';
 import { fetchDocument, fetchJson, getExtractor } from './extractors';
 import { fetchImage } from './fetch-image';
 import { chapterLabel, pageNames } from './naming';
+import { unscramble } from './tiles';
 import type { Gallery, GalleryPage, JobProgress, JobSpec } from './types';
 
 /** Re-resolve page URLs at most this often (MangaDex at-home URLs last about 15 minutes). */
@@ -126,6 +127,7 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
       page = fresh;
       image = await fetchImage(urlsOf(page), signal);
     }
+    if (page.tiles) image = await unscramble(image, page.tiles);
     const name = `${spec.names[slot]}.${image.ext}`;
     if (spec.format === 'folder') {
       await save(new Blob([image.data], { type: image.type }), `${spec.folder}/${name}`);

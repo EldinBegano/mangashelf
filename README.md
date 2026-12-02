@@ -77,8 +77,8 @@ so each series gets its own folder.
 
 ## Supported sites
 
-- **Full support:** MangaDex and the Manganato family (Manganato, Manganami, MangaKakalot, MangaNelo)
-- **Tested with the image picker:** Webtoons, Weeb Central, Asura Scans, MangaRead, Imgur
+- **Full support:** MangaDex, the Manganato family (Saiyanmanga, Manganami, MangaKakalot, MangaNelo) and Asura Scans, including whole series
+- **Tested with the image picker:** Webtoons, Weeb Central, MangaRead, Imgur
 - **Other sites:** shows every image on the page to pick from. If images load as you
   scroll, click **Scroll & rescan**.
 

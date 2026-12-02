@@ -1,10 +1,11 @@
 import type { ChapterRef, ExtractCtx, ExtractOptions, Extractor, Gallery, SeriesListing } from '../types';
+import { asura } from './asura';
 import { generic } from './generic';
 import { mangadex } from './mangadex';
 import { manganato } from './manganato';
 
 /** Site adapters, most specific first; `generic` matches everything. */
-export const EXTRACTORS: Extractor[] = [mangadex, manganato, generic];
+export const EXTRACTORS: Extractor[] = [mangadex, manganato, asura, generic];
 
 export function pickExtractor(url: URL): Extractor {
   return EXTRACTORS.find((e) => e.matches(url)) ?? generic;
