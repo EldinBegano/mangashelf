@@ -94,6 +94,10 @@
   </label>
 
   <label class="check">
+    <input type="checkbox" bind:checked={settings.splitStrips} />
+    <span>Split long webtoon strips into pages <small>so page-by-page readers don't shrink them until the text is unreadable</small></span>
+  </label>
+  <label class="check">
     <input type="checkbox" checked={settings.notify} onchange={toggleNotify} />
     <span>Notify when a download finishes <small>clicking it shows the file in its folder</small></span>
   </label>

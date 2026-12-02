@@ -66,6 +66,7 @@ async function startDownload(
     incognito,
     noHistory,
     replace: ownsFolder(settings.folderTemplate, gallery),
+    splitStrips: settings.splitStrips,
   };
   await ensureRefererRules(gallery);
   await startJob(spec);
@@ -89,6 +90,7 @@ async function startSeriesDownload(series: SeriesListing, chapters: ChapterRef[]
       incognito,
       resolve: true,
       replace: ownsFolder(settings.folderTemplate, gallery),
+      splitStrips: settings.splitStrips,
     };
     await startJob(spec);
   }
