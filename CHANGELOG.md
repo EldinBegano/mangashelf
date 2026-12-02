@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2] - 2026-12-02
+
+### Added
+- Webtoon chapters get the `Long Strip` tag in ComicInfo.xml
+- Optional setting to split long webtoon strips into pages (off by default)
+- Docs: reader settings for webtoon strips
+
 ## [0.5.1] - 2026-12-02
 
 ### Changed
