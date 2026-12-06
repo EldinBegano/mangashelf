@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0] - 2026-12-06
+
+### Added
+- Support for Madara and Themesia sites (MangaRead, KomikStation and many more)
+
+### Changed
+- Cleaner series and chapter folder names on other sites
+
 ## [0.5.3] - 2026-12-02
 
 ### Fixed
