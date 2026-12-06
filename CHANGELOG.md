@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1] - 2026-12-06
+
+### Added
+- Copies from Firefox Add-ons and the Chrome Web Store ask once for a rating, after 5 uses
+- Privacy policy page on the website
+- Chrome Web Store version, submitted for review (until it's listed, install on Chrome from the Releases page)
+
 ## [0.6.0] - 2026-12-06
 
 ### Added
