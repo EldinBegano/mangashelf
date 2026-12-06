@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 280" width="440" height="280">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c1c1e"/>
+      <stop offset="1" stop-color="#2d1622"/>
+    </linearGradient>
+  </defs>
+  <rect width="440" height="280" fill="url(#bg)"/>
+  <!-- app icon -->
+  <g transform="translate(32 36) scale(0.6)">
+    <rect width="180" height="180" rx="40" fill="#d6336c"/>
+    <path d="M90 26v72" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+    <path d="M54 70l36 36 36-36" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="31" y="132" width="118" height="20" rx="10" fill="#fff"/>
+  </g>
+  <g font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <text x="32" y="206" font-size="50" font-weight="800" fill="#ffffff" letter-spacing="-1.5">mangashelf</text>
+    <text x="34" y="240" font-size="17.5" fill="#d1d1d6">Save manga chapters as folders, ZIP or CBZ.</text>
+    
+  </g>
+  <!-- shelf -->
+  <g transform="translate(268 8) scale(0.55)" stroke="#1c1c1e" stroke-width="3">
+    <rect x="0" y="96" width="42" height="164" rx="5" fill="#d6336c"/>
+    <rect x="44" y="118" width="38" height="142" rx="5" fill="#f2f2f7"/>
+    <rect x="84" y="104" width="44" height="156" rx="5" fill="#f06595"/>
+    <rect x="130" y="126" width="36" height="134" rx="5" fill="#48484a"/>
+    <rect x="168" y="84" width="44" height="176" rx="5" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.6" stroke-dasharray="8 7"/>
+    <rect x="214" y="110" width="40" height="150" rx="5" fill="#d6336c"/>
+    <rect x="-18" y="260" width="300" height="16" rx="6" fill="#8e8e93" stroke="none"/>
+  </g>
+</svg>
