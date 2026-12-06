@@ -6,7 +6,10 @@ import { defineConfig } from 'wxt';
 
 // MANGASHELF_STORE=amo builds for addons.mozilla.org, which delivers updates
 // itself and rejects add-ons that declare their own update_url.
-const forAmo = process.env.MANGASHELF_STORE === 'amo';
+// MANGASHELF_STORE=cws builds for the Chrome Web Store.
+const store = process.env.MANGASHELF_STORE;
+const forAmo = store === 'amo';
+const forCws = store === 'cws';
 
 export default defineConfig({
   modules: ['@wxt-dev/module-svelte'],
@@ -21,10 +24,12 @@ export default defineConfig({
         // Reviewers only need what builds the add-on.
         excludeSources: ['store/**', 'docs/**', '.github/**'],
       }
-    : {},
+    : forCws
+      ? { artifactTemplate: '{{name}}-{{version}}-cws.zip' }
+      : {},
   manifest: ({ browser }) => ({
     // The store listing name tells it apart from an unrelated "Manga Shelf" add-on.
-    name: forAmo ? 'mangashelf: Manga & CBZ Downloader' : 'mangashelf',
+    name: forAmo || forCws ? 'mangashelf: Manga & CBZ Downloader' : 'mangashelf',
     description: 'Download manga chapters, galleries and images as folders, ZIP or CBZ.',
     permissions: [
       'activeTab',

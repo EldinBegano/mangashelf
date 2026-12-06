@@ -15,6 +15,7 @@
     "zip": "wxt zip",
     "zip:firefox": "wxt zip -b firefox",
     "zip:amo": "MANGASHELF_STORE=amo wxt zip -b firefox",
+    "zip:cws": "MANGASHELF_STORE=cws wxt zip",
     "xpi": "wxt zip -b firefox && cp .output/mangashelf-$npm_package_version-firefox.zip .output/mangashelf-firefox.xpi",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
