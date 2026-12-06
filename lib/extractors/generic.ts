@@ -1,4 +1,5 @@
 import type { Extractor, GalleryPage } from '../types';
+import { pageMeta } from './page-meta';
 
 export interface Candidate extends GalleryPage {
   el: Element;
@@ -182,10 +183,12 @@ export const generic: Extractor = {
       reader.size >= 2 && reader.size < candidates.length
         ? candidates.flatMap((c, i) => (reader.has(c.url) ? [i] : []))
         : undefined;
+    const { series, chapter } = pageMeta(document, url);
     return {
       extractor: 'generic',
       site: url.hostname.replace(/^www\./, ''),
-      series: document.title.trim() || url.hostname,
+      series,
+      ...(chapter && { chapter }),
       sourceUrl: url.href,
       referer: url.href,
       pages: stripCandidates(candidates),

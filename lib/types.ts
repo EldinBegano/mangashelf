@@ -98,12 +98,13 @@ export interface ResolveCtx {
 
 export interface Extractor {
   id: string;
-  matches(url: URL): boolean;
+  /** The chapter pages it reads; theme adapters (Madara, Themesia) look at the page's markup. */
+  matches(url: URL, document?: Document): boolean;
   extract(ctx: ExtractCtx): Promise<Gallery>;
   /** Re-resolve page URLs (same order) when they expire mid-download. */
   refresh?(gallery: Gallery, fetchJson: ExtractCtx['fetchJson']): Promise<GalleryPage[]>;
   /** A series page whose chapters `listChapters` can list. */
-  matchesSeries?(url: URL): boolean;
+  matchesSeries?(url: URL, document?: Document): boolean;
   listChapters?(ctx: ExtractCtx): Promise<SeriesListing>;
   /**
    * The full gallery of a listed chapter (see `chapterStub`), fetched without a tab. Runs where

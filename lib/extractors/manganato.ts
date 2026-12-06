@@ -22,7 +22,7 @@ const CHAPTER_NUMBER = /^chapter-(\d+(?:[.-]\d+)?)/;
 const SERIES_PATH = /^\/manga\/([^/]+)\/?$/;
 
 const isHost = (url: URL) => HOSTS.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`));
-const siteName = (url: URL) => url.hostname.replace(/^www\./, '').replace(/\.[a-z]+$/, '');
+export const siteName = (url: URL) => url.hostname.replace(/^www\./, '').replace(/\.[a-z]+$/, '');
 const chapterNumber = (chapterSlug: string) => CHAPTER_NUMBER.exec(chapterSlug)?.[1]?.replace('-', '.');
 
 export function titleCase(slug: string): string {

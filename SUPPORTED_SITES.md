@@ -1,6 +1,6 @@
 # Supported sites
 
-Last checked: 2026-12-02. Sites change often, so a site that works today can break later.
+Last checked: 2026-12-06. Sites change often, so a site that works today can break later.
 
 ## Full support
 
@@ -15,6 +15,8 @@ directly.
 | [MangaKakalot](https://www.kakamanga.com) (also mangakakalot.gg) | Chapter and series pages |
 | [MangaNelo](https://www.nelomanga.net) | Chapter and series pages |
 | [Asura Scans](https://asurascans.com) | Chapter pages (`/comics/<name>/chapter/<n>`), series pages (`/comics/<name>`). Scrambled pages are put back together. Chapters locked for subscribers are left out. |
+| Sites on the Madara WordPress theme, e.g. [MangaRead](https://www.mangaread.org) | Chapter and series pages. Recognized by the page itself, on any address. |
+| Sites on the Themesia MangaReader/MangaStream themes, e.g. [KomikStation](https://komikstation.org) | Chapter and series pages. Recognized by the page itself, on any address. |
 
 On a series page the popup lists the chapters to download instead of page images.
 
@@ -27,7 +29,6 @@ them. Other images on the page (covers, banners) are listed but left unticked.
 |---|---|
 | [Webtoons](https://www.webtoons.com) | Episode pages |
 | [Weeb Central](https://weebcentral.com) | Chapter pages |
-| [MangaRead](https://www.mangaread.org) | Chapter pages. Other sites built on the same WordPress manga theme (Madara) should work the same way. |
 | [Imgur](https://imgur.com) | Pictures only, not videos or GIFs. For long albums, use **Scroll & rescan**. |
 | [Wikipedia](https://www.wikipedia.org) | Article images |
 

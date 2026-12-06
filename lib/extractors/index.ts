@@ -1,19 +1,24 @@
 import type { ChapterRef, ExtractCtx, ExtractOptions, Extractor, Gallery, SeriesListing } from '../types';
 import { asura } from './asura';
 import { generic } from './generic';
+import { madara } from './madara';
 import { mangadex } from './mangadex';
 import { manganato } from './manganato';
+import { themesia } from './themesia';
 
-/** Site adapters, most specific first; `generic` matches everything. */
-export const EXTRACTORS: Extractor[] = [mangadex, manganato, asura, generic];
+/**
+ * Site adapters, most specific first, then theme adapters that recognize a page by its markup;
+ * `generic` matches everything.
+ */
+export const EXTRACTORS: Extractor[] = [mangadex, manganato, asura, themesia, madara, generic];
 
-export function pickExtractor(url: URL): Extractor {
-  return EXTRACTORS.find((e) => e.matches(url)) ?? generic;
+export function pickExtractor(url: URL, document?: Document): Extractor {
+  return EXTRACTORS.find((e) => e.matches(url, document)) ?? generic;
 }
 
 /** The adapter that lists chapters on this series page, if any. */
-export function pickSeriesExtractor(url: URL): Extractor | undefined {
-  return EXTRACTORS.find((e) => e.listChapters && e.matchesSeries?.(url));
+export function pickSeriesExtractor(url: URL, document?: Document): Extractor | undefined {
+  return EXTRACTORS.find((e) => e.listChapters && e.matchesSeries?.(url, document));
 }
 
 export function getExtractor(id: string): Extractor | undefined {
@@ -27,7 +32,6 @@ export async function fetchJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/** Fetch an HTML page and parse it, with the site's cookies (Cloudflare clearance). */
 /** The site answered with its Cloudflare check instead of the page. */
 export class ChallengeError extends Error {
   constructor() {
@@ -42,6 +46,7 @@ export function parseDocument(html: string): Document {
   return doc;
 }
 
+/** Fetch an HTML page and parse it, with the site's cookies (Cloudflare clearance). */
 export async function fetchDocument(url: string): Promise<Document> {
   const res = await fetch(url, { credentials: 'include' });
   // Cloudflare answers its check with a 403; say what it is.
@@ -104,7 +109,7 @@ export async function scanDocument(
     throw new Error('The site is still showing its Cloudflare check. Wait until the page loads, then try again.');
   }
   const ctx: ExtractCtx = { url: new URL(href), document, options, fetchJson: fetcher };
-  const lister = pickSeriesExtractor(ctx.url);
+  const lister = pickSeriesExtractor(ctx.url, document);
   let listWarning: string | undefined;
   if (lister) {
     try {
@@ -113,7 +118,7 @@ export async function scanDocument(
       listWarning = `${lister.id}: ${err instanceof Error ? err.message : String(err)}. Showing all page images instead.`;
     }
   }
-  const extractor = pickExtractor(ctx.url);
+  const extractor = pickExtractor(ctx.url, document);
   try {
     return { gallery: await extractor.extract(ctx), ...(listWarning && { warning: listWarning }) };
   } catch (err) {
