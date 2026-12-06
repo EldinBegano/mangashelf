@@ -10,6 +10,7 @@
   import { cachedScan, carrySelection } from '@/lib/scan-cache';
   import { getSettings, saveSettings } from '@/lib/settings';
   import { checkForUpdate, type UpdateInfo } from '@/lib/update-check';
+  import { dismissRatePrompt, ratePrompt } from '@/lib/rate-prompt';
   import type { ChapterRef, Gallery, GalleryPage, JobProgress, MangadexQuality, SaveFormat } from '@/lib/types';
   import SeriesView from './SeriesView.svelte';
 
@@ -26,6 +27,7 @@
   let minSize = $state(300);
   let jobs = $state<JobProgress[]>([]);
   let update = $state<UpdateInfo>();
+  let rateUrl = $state<string>();
   /** This chapter's entry in the download history. */
   let downloaded = $state<HistoryEntry>();
   /** Loaded thumbnail sizes by page URL; a URL's image is the same in every scan. */
@@ -201,8 +203,9 @@
     };
     browser.runtime.onMessage.addListener(onMessage);
 
-    // Firefox installs releases itself (update_url); other builds only get a notice.
-    if (!import.meta.env.FIREFOX) {
+    // Firefox installs releases itself (update_url), and so does the Chrome Web Store,
+    // which adds its own update_url on install. Unpacked Chrome builds only get a notice.
+    if (!import.meta.env.FIREFOX && !browser.runtime.getManifest().update_url) {
       checkForUpdate(browser.runtime.getManifest().version).then((u) => (update = u));
     }
 
@@ -214,6 +217,7 @@
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       tabId = tab?.id;
       incognito = tab?.incognito ?? false;
+      if (!incognito) ratePrompt().then((u) => (rateUrl = u)).catch(() => {});
       const options = { minSize: settings.minSize, mangadexQuality: quality };
       const [list, cached] = await Promise.all([
         send<JobProgress[]>({ type: 'jobs', incognito }).catch(() => []),
@@ -269,6 +273,13 @@
 
   {#if update}
     <a class="update" href={update.url} target="_blank" rel="noreferrer">mangashelf {update.version} is available. Download</a>
+  {/if}
+  {#if rateUrl}
+    <p class="rate">
+      Enjoying mangashelf?
+      <a href={rateUrl} target="_blank" rel="noreferrer" onclick={() => { rateUrl = undefined; dismissRatePrompt(); }}>Rate it</a>
+      <button class="link" title="Don't ask again" onclick={() => { rateUrl = undefined; dismissRatePrompt(); }}>×</button>
+    </p>
   {/if}
   {#if scan?.warning}<p class="warn">{scan.warning}</p>{/if}
   {#if error}<p class="error">{error}</p>{/if}
@@ -414,6 +425,22 @@
     color: var(--accent-fg);
     font-weight: 600;
     text-decoration: none;
+  }
+  .rate {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--panel);
+  }
+  .rate a {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .rate .link {
+    margin-left: auto;
   }
   .warn,
   .error {
