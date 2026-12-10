@@ -24,27 +24,30 @@ tells it apart from the unrelated "Manga Shelf" add-on already listed)
 
 **Summary** (250 characters max):
 
-> Save manga chapters and image galleries as a folder, ZIP or CBZ with one click. Built-in
-> MangaDex support, an image picker for any other site, and CBZ files ready for YACReader,
-> Kavita or Komga.
+> Download manga, manhwa and webtoon chapters as CBZ, ZIP or image folders. Whole series at once on MangaDex, Madara and MangaReader (Themesia) sites; an image picker for any other site. CBZ files ready for Kavita, Komga and YACReader.
 
 **Description:**
 
-> mangashelf turns the chapter or gallery you're looking at into files you can keep and read
-> offline.
+> mangashelf is a manga downloader for Firefox: it saves the chapter or gallery you're
+> reading as a CBZ, a ZIP or a folder of numbered images, to keep and read offline.
 >
-> - Open a chapter, click the mangashelf button, pick the pages, and download.
-> - Save as a folder of numbered images, a ZIP, or a CBZ comic archive.
-> - CBZ files include ComicInfo.xml (series, chapter, volume, reading direction), so comic
->   readers like YACReader, Kavita and Komga sort and display them correctly.
-> - MangaDex chapters are read straight from MangaDex's API, with a choice of original or
->   data-saver quality.
-> - On any other site, the image picker lists every image on the page, pre-selects the
->   chapter's pages, and can scroll the page to load images that appear while scrolling.
+> Works on:
+> - MangaDex, read straight from its API, original or data-saver quality.
+> - Sites built on the Madara and MangaReader (Themesia) WordPress themes, which run many
+>   manga, manhwa and webtoon sites.
+> - Any other site: the image picker lists every image on the page, pre-selects the
+>   chapter's pages, and scrolls the page to load lazy images.
+>
+> Features:
+> - Download one chapter, a range, or a whole series from its series page; chapters you
+>   already have are marked.
+> - CBZ files include ComicInfo.xml (series, chapter, volume, reading direction), so Kavita,
+>   Komga, YACReader and Mihon sort and display them correctly.
+> - Webtoon strips are tagged as long strips, and can be split into pages.
 > - Downloads keep running after you close the popup, retry failed pages, and report any
 >   page that couldn't be saved.
-> - Downloads started in a private window stay out of normal windows and out of the
->   download history.
+> - Private-window downloads stay out of history.
+> - No accounts, no tracking, no ads.
 >
 > Please only download content you're allowed to keep, and respect each site's terms.
 >
@@ -52,7 +55,7 @@ tells it apart from the unrelated "Manga Shelf" add-on already listed)
 
 **Categories:** Download Management; Photos, Music & Videos
 
-**Tags:** manga, comics, cbz, downloader, images, webtoon, mangadex, offline reading
+**Tags:** manga, manga downloader, manhwa, webtoon, comics, cbz, mangadex, kavita, komga, offline reading
 
 **Homepage:** https://eldinbegano.github.io/mangashelf/
 

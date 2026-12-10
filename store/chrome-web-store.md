@@ -67,7 +67,8 @@ Certify all three data statements (no selling, no unrelated use, no creditworthi
 2. Fill in **Store listing**, **Privacy practices** and **Distribution** (Public, all regions).
 3. Submit. `<all_urls>` means an in-depth review: expect days to a few weeks.
 4. Once it's approved, add the Chrome Web Store link to the README and the landing page,
-   and drop the "Load unpacked" steps to a fallback.
+   and drop the "Load unpacked" steps to a fallback. *Done: listed at
+   https://chromewebstore.google.com/detail/mangashelf-manga-cbz-down/clbmdmdncefpfcailjnilghkldlkifif.*
 
 ## Later releases
 

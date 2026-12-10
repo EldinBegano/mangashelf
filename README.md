@@ -2,7 +2,7 @@
 
 [![Latest release](https://img.shields.io/github/v/release/EldinBegano/mangashelf?color=d6336c&label=release)](https://github.com/EldinBegano/mangashelf/releases/latest)
 [![Firefox Add-ons](https://img.shields.io/amo/v/mangashelf?color=d6336c&label=firefox%20add-ons&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/mangashelf/)
-![Works in Chrome](https://img.shields.io/badge/Chrome-supported-d6336c?logo=googlechrome&logoColor=white)
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/clbmdmdncefpfcailjnilghkldlkifif?color=d6336c&label=chrome%20web%20store&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/mangashelf-manga-cbz-down/clbmdmdncefpfcailjnilghkldlkifif)
 
 Browser extension that downloads manga chapters and image galleries as a folder of
 numbered images, a ZIP, or a CBZ. Best used together with
@@ -29,13 +29,14 @@ That copy updates itself from GitHub. Regular Firefox only installs add-ons sign
 Mozilla, so use Firefox Add-ons there.
 
 **Chrome / Chromium / Brave / Edge**
-1. Download `mangashelf-<version>-chrome.zip` from the
-   [Releases page](https://github.com/EldinBegano/mangashelf/releases/latest) and unzip it
-   into a folder you keep.
-2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick that folder.
 
-When a new version is out, the popup says so. Unzip the new version over the same
-folder, then click the reload icon on mangashelf in `chrome://extensions`. Your settings stay.
+Get it from the [Chrome Web Store](https://chromewebstore.google.com/detail/mangashelf-manga-cbz-down/clbmdmdncefpfcailjnilghkldlkifif), then pin it from the puzzle-piece menu.
+Updates install automatically. In Edge, allow extensions from other stores when it asks.
+
+Without the store: download `mangashelf-<version>-chrome.zip` from the
+[Releases page](https://github.com/EldinBegano/mangashelf/releases/latest), unzip it into a
+folder you keep, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**
+and pick that folder. The popup tells you when a new version is out.
 
 ## Use
 
