@@ -1,0 +1,60 @@
+name: Chrome Web Store
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check store credentials
+        id: cws
+        env:
+          HAS_KEYS: ${{ secrets.CWS_SERVICE_ACCOUNT != '' && secrets.CWS_PUBLISHER_ID != '' }}
+        run: |
+          if [ "$HAS_KEYS" != true ]; then
+            echo "::warning::CWS_SERVICE_ACCOUNT and CWS_PUBLISHER_ID aren't set, so nothing was sent to the Chrome Web Store."
+          fi
+          echo "enabled=$HAS_KEYS" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.cws.outputs.enabled == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.cws.outputs.enabled == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check tag matches package.json
+        if: steps.cws.outputs.enabled == 'true'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION" >&2
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - run: npm ci
+        if: steps.cws.outputs.enabled == 'true'
+      - run: npm test
+        if: steps.cws.outputs.enabled == 'true'
+      - run: npm run check
+        if: steps.cws.outputs.enabled == 'true'
+
+      - name: Build store version
+        if: steps.cws.outputs.enabled == 'true'
+        run: npm run zip:cws
+
+      - name: Submit to the Chrome Web Store
+        if: steps.cws.outputs.enabled == 'true'
+        env:
+          CWS_SERVICE_ACCOUNT: ${{ secrets.CWS_SERVICE_ACCOUNT }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+        run: node scripts/cws-publish.mjs ".output/mangashelf-$VERSION-cws.zip"

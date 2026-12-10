@@ -15,3 +15,6 @@ publishes a GitHub release with the changelog section as notes, plus:
 
 The workflow stops if the tag doesn't match `package.json` or the changelog has no section
 for the version.
+
+The same tag also submits the version to Firefox Add-ons (`amo.yml`) and the Chrome Web
+Store (`cws.yml`); setup in `store/`.
