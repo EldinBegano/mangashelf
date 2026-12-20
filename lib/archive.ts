@@ -18,6 +18,26 @@ const integer = (value?: string | number) => (/^\d+$/.test(String(value ?? '')) 
 
 const list = (values?: string[]) => values?.join(', ');
 
+/** One image in the archive, in archive order. */
+export interface PageInfo {
+  bytes: number;
+  width?: number;
+  height?: number;
+}
+
+/** `<Pages>`: sizes let Komga and Kavita lay out pages and spot two-page spreads without decoding. */
+function pagesElement(pages: PageInfo[]): string {
+  const rows = pages.map((p, i) => {
+    const attrs: Array<[string, string | number]> = [['Image', i]];
+    if (i === 0) attrs.push(['Type', 'FrontCover']);
+    if (p.width && p.height && p.width > p.height) attrs.push(['DoublePage', 'true']);
+    attrs.push(['ImageSize', p.bytes]);
+    if (p.width && p.height) attrs.push(['ImageWidth', p.width], ['ImageHeight', p.height]);
+    return `    <Page ${attrs.map(([k, v]) => `${k}="${v}"`).join(' ')} />`;
+  });
+  return `  <Pages>\n${rows.join('\n')}\n  </Pages>`;
+}
+
 /**
  * ComicInfo.xml (Anansi schema v2.1) understood by Komga, Kavita, YACReader, etc.
  * Fields follow the schema's sequence order, which strict parsers enforce.
@@ -29,7 +49,7 @@ export const LONG_STRIP = 'Long Strip';
  * `longStrip`: most pages are webtoon strips. No reader switches its mode from ComicInfo, but the
  * tag shows up in Komga, Kavita and Mihon (local source), where it can be filtered on.
  */
-export function comicInfo(g: Gallery, pageCount: number, longStrip = false): string {
+export function comicInfo(g: Gallery, pages: PageInfo[], longStrip = false): string {
   const tags = longStrip && !g.tags?.includes(LONG_STRIP) ? [...(g.tags ?? []), LONG_STRIP] : g.tags;
   const fields: Array<[string, string | number | undefined]> = [
     ['Title', g.title],
@@ -44,7 +64,7 @@ export function comicInfo(g: Gallery, pageCount: number, longStrip = false): str
     ['Genre', list(g.genres)],
     ['Tags', list(tags)],
     ['Web', g.sourceUrl],
-    ['PageCount', pageCount],
+    ['PageCount', pages.length],
     ['LanguageISO', g.language],
     ['Manga', mangaValue(g.originalLanguage)],
     ['AgeRating', g.ageRating],
@@ -52,6 +72,7 @@ export function comicInfo(g: Gallery, pageCount: number, longStrip = false): str
   const body = fields
     .filter(([, v]) => v !== undefined && v !== '')
     .map(([k, v]) => `  <${k}>${xml(String(v))}</${k}>`)
+    .concat(pages.length ? [pagesElement(pages)] : [])
     .join('\n');
   return `<?xml version="1.0" encoding="utf-8"?>\n<ComicInfo xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">\n${body}\n</ComicInfo>\n`;
 }

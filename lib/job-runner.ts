@@ -1,4 +1,4 @@
-import { ArchiveWriter, comicInfo } from './archive';
+import { ArchiveWriter, comicInfo, type PageInfo } from './archive';
 import { ChallengeError, fetchDocument, fetchJson, getExtractor, parseDocument } from './extractors';
 import { fetchImage } from './fetch-image';
 import { chapterLabel, imageSize, pageNames } from './naming';
@@ -102,6 +102,7 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
   const report = () => hooks.progress({ ...progress, failed: [...progress.failed] });
   report();
 
+  const onAttempt = getExtractor(gallery.extractor)?.report;
   let pages: GalleryPage[] = gallery.pages;
   let refreshed: Promise<GalleryPage[]> | undefined;
   let refreshedAt = 0;
@@ -119,6 +120,7 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
   // Archive pages go in slot order; ones that finish early wait here for the pages before them.
   const archive = spec.format === 'folder' ? undefined : new ArchiveWriter();
   type Entry = { name: string; data: Uint8Array<ArrayBuffer> };
+  const pageInfo: PageInfo[] = [];
   const waiting = new Map<number, Entry[]>();
   let nextSlot = 0;
   const settle = (slot: number, entries: Entry[]) => {
@@ -127,7 +129,10 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
     for (; waiting.has(nextSlot); nextSlot++) {
       const ready = waiting.get(nextSlot)!;
       waiting.delete(nextSlot);
-      for (const e of ready) archive.add(e.name, e.data);
+      for (const e of ready) {
+        archive.add(e.name, e.data);
+        pageInfo.push({ bytes: e.data.length, ...imageSize(e.data) });
+      }
     }
   };
 
@@ -140,13 +145,13 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
     let page = pages[index]!;
     let image;
     try {
-      image = await fetchImage(urlsOf(page), signal);
+      image = await fetchImage(urlsOf(page), signal, onAttempt);
     } catch (err) {
       if (signal.aborted) throw err;
       const fresh = (await refresh()?.catch(() => undefined))?.[index];
       if (!fresh) throw err;
       page = fresh;
-      image = await fetchImage(urlsOf(page), signal);
+      image = await fetchImage(urlsOf(page), signal, onAttempt);
     }
     if (page.tiles) image = await unscramble(image, page.tiles);
     const size = imageSize(image.data);
@@ -189,7 +194,7 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
       progress.status = 'packing';
       report();
       if (spec.format === 'cbz') {
-        archive.add('ComicInfo.xml', new TextEncoder().encode(comicInfo(gallery, archive.count, strips * 2 > progress.done)));
+        archive.add('ComicInfo.xml', new TextEncoder().encode(comicInfo(gallery, pageInfo, strips * 2 > progress.done)));
       }
       const type = spec.format === 'cbz' ? 'application/vnd.comicbook+zip' : 'application/zip';
       await save(archive.finish(type), `${spec.folder}.${spec.format}`);

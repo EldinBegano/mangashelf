@@ -103,6 +103,7 @@ describe('runJob', () => {
     const info = strFromU8(files['ComicInfo.xml']!);
     expect(info).toContain('<Series>Series &lt;1&gt;</Series>');
     expect(info).toContain('<PageCount>3</PageCount>');
+    expect(info).toContain('<Page Image="2" ImageSize=');
     expect(info).toContain('<Tags>action, drama</Tags>');
     expect(info).not.toContain('<Manga>');
   });
@@ -225,6 +226,8 @@ describe('runJob', () => {
   });
 });
 
+const pages = (n: number) => Array.from({ length: n }, () => ({ bytes: 1 }));
+
 describe('comicInfo', () => {
   const elements = (xml: string) => [...xml.matchAll(/^  <(\w+)>/gm)].map((m) => m[1]);
 
@@ -244,11 +247,11 @@ describe('comicInfo', () => {
         originalLanguage: 'ja',
         ageRating: 'Teen',
       },
-      3,
+      pages(3),
     );
     expect(elements(xml)).toEqual([
       'Title', 'Series', 'Number', 'Count', 'Volume', 'Summary', 'Writer', 'Penciller', 'Translator',
-      'Genre', 'Tags', 'Web', 'PageCount', 'LanguageISO', 'Manga', 'AgeRating',
+      'Genre', 'Tags', 'Web', 'PageCount', 'LanguageISO', 'Manga', 'AgeRating', 'Pages',
     ]);
     expect(xml).toContain('<Writer>A, B</Writer>');
     expect(xml).toContain('<Summary>About it</Summary>');
@@ -259,19 +262,30 @@ describe('comicInfo', () => {
     ['ko', 'Yes'],
     ['zh-hk', 'Yes'],
   ])('reading direction for %s originals: %s', (originalLanguage, manga) => {
-    expect(comicInfo({ ...gallery, originalLanguage }, 1)).toContain(`<Manga>${manga}</Manga>`);
+    expect(comicInfo({ ...gallery, originalLanguage }, pages(1))).toContain(`<Manga>${manga}</Manga>`);
   });
 
   it('leaves the reading direction to the reader app when the origin is unknown', () => {
-    expect(comicInfo({ ...gallery, extractor: 'manganato' }, 1)).not.toContain('<Manga>');
+    expect(comicInfo({ ...gallery, extractor: 'manganato' }, pages(1))).not.toContain('<Manga>');
   });
 
   it('drops volumes that are not whole numbers', () => {
-    expect(comicInfo({ ...gallery, volume: '1.5' }, 1)).not.toContain('<Volume>');
+    expect(comicInfo({ ...gallery, volume: '1.5' }, pages(1))).not.toContain('<Volume>');
+  });
+
+  it('lists page sizes, marking the cover and spreads', () => {
+    const xml = comicInfo(gallery, [
+      { bytes: 10, width: 800, height: 1200 },
+      { bytes: 20, width: 1600, height: 1200 },
+      { bytes: 30 },
+    ]);
+    expect(xml).toContain('<Page Image="0" Type="FrontCover" ImageSize="10" ImageWidth="800" ImageHeight="1200" />');
+    expect(xml).toContain('<Page Image="1" DoublePage="true" ImageSize="20" ImageWidth="1600" ImageHeight="1200" />');
+    expect(xml).toContain('<Page Image="2" ImageSize="30" />');
   });
 
   it('omits unknown fields', () => {
-    const xml = comicInfo({ ...gallery, chapter: undefined, tags: undefined }, 1);
+    const xml = comicInfo({ ...gallery, chapter: undefined, tags: undefined }, pages(1));
     expect(xml).not.toContain('<Number>');
     expect(xml).not.toContain('<Tags>');
     expect(xml).toContain('<Web>https://example.com/read/2</Web>');
@@ -408,7 +422,7 @@ describe('Long Strip tag', () => {
 
 describe('comicInfo Long Strip', () => {
   it('adds the tag once', () => {
-    expect(comicInfo({ ...gallery, tags: ['Action'] }, 3, true)).toContain('<Tags>Action, Long Strip</Tags>');
-    expect(comicInfo({ ...gallery, tags: ['Long Strip'] }, 3, true)).toContain('<Tags>Long Strip</Tags>');
+    expect(comicInfo({ ...gallery, tags: ['Action'] }, pages(3), true)).toContain('<Tags>Action, Long Strip</Tags>');
+    expect(comicInfo({ ...gallery, tags: ['Long Strip'] }, pages(3), true)).toContain('<Tags>Long Strip</Tags>');
   });
 });

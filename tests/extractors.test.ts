@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pickExtractor, scanDocument } from '../lib/extractors';
 import { collectImages, findReaderImages } from '../lib/extractors/generic';
+import { reportAtHome } from '../lib/extractors/mangadex';
 import { fixture, htmlDocument, options, routes } from './helpers';
 
 const MANGADEX_URL = 'https://mangadex.org/chapter/aacc7c69-798c-4e0c-a237-87e8b9d264e6/1';
@@ -85,6 +86,33 @@ describe('mangadex', () => {
     const { gallery } = await scanChapter(MANGADEX_URL, empty(), options, fetchJson);
     const fresh = await pickExtractor(new URL(MANGADEX_URL)).refresh!(gallery, fetchJson);
     expect(fresh.map((p) => p.url)).toEqual(gallery.pages.map((p) => p.url));
+  });
+});
+
+describe('reportAtHome', () => {
+  const attempt = { success: true, bytes: 5, ms: 120, cached: false };
+
+  it('reports MangaDex@Home servers', () => {
+    const fetch = vi.fn(async () => new Response());
+    vi.stubGlobal('fetch', fetch);
+    reportAtHome({ ...attempt, url: 'https://abc.xyz.mangadex.network:443/token/data/h/1.png' });
+    expect(fetch).toHaveBeenCalledWith('https://api.mangadex.network/report', expect.objectContaining({ method: 'POST' }));
+    expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({
+      url: 'https://abc.xyz.mangadex.network:443/token/data/h/1.png',
+      success: true,
+      bytes: 5,
+      duration: 120,
+      cached: false,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it('skips mangadex.org hosts', () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    reportAtHome({ ...attempt, url: 'https://uploads.mangadex.org/data/h/1.png' });
+    expect(fetch).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 });
 

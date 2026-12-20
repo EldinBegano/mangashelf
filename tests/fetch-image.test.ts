@@ -50,6 +50,20 @@ describe('fetchImage', () => {
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://dead.example.com/1.png', 'https://cdn.example.com/1.png']);
   });
 
+  it('reports each attempt', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+      .mockResolvedValueOnce(new Response(PNG, { headers: { 'content-type': 'image/png', 'x-cache': 'HIT' } }));
+    vi.stubGlobal('fetch', fetch);
+    const onAttempt = vi.fn();
+    await fetchImage(['https://a.example.com/1.png', 'https://b.example.com/1.png'], undefined, onAttempt);
+    expect(onAttempt.mock.calls.map(([a]) => a)).toEqual([
+      { url: 'https://a.example.com/1.png', success: false, bytes: 0, ms: expect.any(Number), cached: false },
+      { url: 'https://b.example.com/1.png', success: true, bytes: PNG.length, ms: expect.any(Number), cached: true },
+    ]);
+  });
+
   it('gives every request a timeout', async () => {
     const fetch = vi.fn(async () => png());
     vi.stubGlobal('fetch', fetch);

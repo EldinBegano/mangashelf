@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- CBZ files list each page's size in ComicInfo.xml, so Komga and Kavita can spot two-page spreads
+
+### Changed
+- Pages from MangaDex@Home servers are reported back to MangaDex, as their API rules ask
+
 ## [0.6.1] - 2026-12-06
 
 ### Added

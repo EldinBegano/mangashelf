@@ -1,7 +1,9 @@
+import type { FetchAttempt } from '../fetch-image';
 import type { ChapterRef, ExtractCtx, Extractor, Gallery, GalleryPage, MangadexQuality, SeriesListing } from '../types';
 
 const API = 'https://api.mangadex.org';
 const UPLOADS = 'https://uploads.mangadex.org';
+const REPORT = 'https://api.mangadex.network/report';
 const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
 const CHAPTER_PATH = new RegExp(`^/chapter/${UUID}`, 'i');
 const TITLE_PATH = new RegExp(`^/title/${UUID}`, 'i');
@@ -124,6 +126,16 @@ export function pagesFromAtHome(home: AtHomeResponse, quality: MangadexQuality):
     fallbacks: home.baseUrl === UPLOADS ? [] : [`${UPLOADS}/${quality}/${hash}/${file}`],
     thumb: dataSaver[i] ? `${home.baseUrl}/data-saver/${hash}/${dataSaver[i]}` : undefined,
   }));
+}
+
+/**
+ * MangaDex@Home servers (any host outside mangadex.org) count on clients reporting each image
+ * request, as the API docs ask. Fire and forget: a lost report doesn't affect the download.
+ */
+export function reportAtHome(a: FetchAttempt): void {
+  if (/(^|\.)mangadex\.org$/.test(new URL(a.url).hostname)) return;
+  const body = JSON.stringify({ url: a.url, success: a.success, bytes: a.bytes, duration: a.ms, cached: a.cached });
+  fetch(REPORT, { method: 'POST', headers: { 'content-type': 'application/json' }, body }).catch(() => {});
 }
 
 /** Start times of recent at-home requests from this context. */
@@ -272,6 +284,7 @@ export const mangadex: Extractor = {
     const { chapterId, quality } = stub.refresh as RefreshData;
     return chapterGallery(chapterId, stub.sourceUrl, quality, fetchJson);
   },
+  report: reportAtHome,
   // at-home base URLs expire after ~15 minutes; fetch a fresh one.
   async refresh(gallery, fetchJson) {
     const { chapterId, quality } = gallery.refresh as RefreshData;

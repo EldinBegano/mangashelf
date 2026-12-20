@@ -1,3 +1,5 @@
+import type { FetchAttempt } from './fetch-image';
+
 export interface GalleryPage {
   url: string;
   /** Alternate URLs tried in order when `url` fails (mirrors, other hosts). */
@@ -103,6 +105,8 @@ export interface Extractor {
   extract(ctx: ExtractCtx): Promise<Gallery>;
   /** Re-resolve page URLs (same order) when they expire mid-download. */
   refresh?(gallery: Gallery, fetchJson: ExtractCtx['fetchJson']): Promise<GalleryPage[]>;
+  /** Told the outcome of every image request a job makes for this site. */
+  report?(attempt: FetchAttempt): void;
   /** A series page whose chapters `listChapters` can list. */
   matchesSeries?(url: URL, document?: Document): boolean;
   listChapters?(ctx: ExtractCtx): Promise<SeriesListing>;
