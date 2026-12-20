@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0] - 2026-12-20
 
 ### Added
 - CBZ files list each page's size in ComicInfo.xml, so Komga and Kavita can spot two-page spreads
