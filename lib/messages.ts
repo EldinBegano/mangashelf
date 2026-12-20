@@ -13,6 +13,8 @@ export type Message =
   | { type: 'retry'; id: string }
   /** Offscreen document → background: write a blob URL to disk (Chrome only). */
   | { type: 'save'; url: string; filename: string; incognito: boolean; replace?: boolean }
+  /** Offscreen document → background: whether a downloaded file is still on disk (Chrome only). */
+  | { type: 'has-file'; filename: string }
   /** Offscreen document → background: install Referer rules for a resolved chapter (Chrome only). */
   | { type: 'referer'; gallery: Gallery }
   /** Offscreen document → background: fetch a page's HTML through an open tab of its site (Chrome only). */

@@ -1,5 +1,12 @@
 import { browser, type Browser } from 'wxt/browser';
 
+/** Whether a completed download of this downloads-relative path still exists on disk. */
+export async function hasDownloaded(filename: string): Promise<boolean> {
+  const escaped = filename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('/', '[/\\\\]');
+  const found = await browser.downloads.search({ filenameRegex: `[/\\\\]${escaped}$`, exists: true, state: 'complete', limit: 1 });
+  return found.length > 0;
+}
+
 /**
  * Start a download and resolve with its id once it is fully written (so blob URLs can be revoked).
  * Private-window downloads stay out of the normal download history: Firefox files

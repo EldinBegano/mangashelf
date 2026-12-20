@@ -1,5 +1,5 @@
 import { browser, type Browser } from 'wxt/browser';
-import { downloadAndWait } from './downloads';
+import { downloadAndWait, hasDownloaded } from './downloads';
 import { recordJob } from './history';
 import { canRetry, isActive as active, isRunning, JobList, retrySpec } from './job-list';
 import { abortJob, initialProgress, runJob } from './job-runner';
@@ -228,10 +228,10 @@ async function startQueued(): Promise<void> {
 async function launch(spec: JobSpec): Promise<void> {
   if (import.meta.env.FIREFOX) {
     void runJob(spec, {
-      async save(blob, filename) {
+      async save(blob, filename, replace = spec.replace) {
         const url = URL.createObjectURL(blob);
         try {
-          return await downloadAndWait(url, filename, spec.incognito, spec.replace);
+          return await downloadAndWait(url, filename, spec.incognito, replace);
         } finally {
           URL.revokeObjectURL(url);
         }
@@ -240,6 +240,7 @@ async function launch(spec: JobSpec): Promise<void> {
         void recordProgress(p);
         broadcast({ type: 'job:progress', progress: p });
       },
+      hasFile: hasDownloaded,
       prepare: ensureRefererRules,
       fetchInTab: (url) => fetchHtmlInTab(url, spec.incognito),
     });

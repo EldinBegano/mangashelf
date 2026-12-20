@@ -50,6 +50,19 @@ export function folderPath(baseFolder: string, template: string, g: Gallery): st
 }
 
 /**
+ * The folder above the chapters, cut from the template after its `{series}` segment. Undefined
+ * when there is none, when that segment also names the chapter, or when nothing goes below it.
+ */
+export function seriesFolderPath(baseFolder: string, template: string, g: Gallery): string | undefined {
+  if (g.extractor === 'generic') return undefined;
+  const segments = template.split('/').filter((part) => part.trim() !== '');
+  const i = segments.findIndex((part) => /\{series(?::0+)?\}/.test(part));
+  if (i < 0 || i === segments.length - 1) return undefined;
+  if ([...segments[i]!.matchAll(/\{(\w+)/g)].some(([, key]) => !['series', 'site', 'lang'].includes(key!))) return undefined;
+  return folderPath(baseFolder, segments.slice(0, i + 1).join('/'), g);
+}
+
+/**
  * Whether the folder (or archive) belongs to this chapter alone, so downloading the chapter again
  * may replace its files instead of adding "001 (1).jpg" copies. Not for the generic picker, whose
  * pages have no chapter identity, nor for templates that put several chapters in one folder.

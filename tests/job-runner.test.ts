@@ -83,6 +83,19 @@ describe('runJob', () => {
     expect(h.updates[0]).toMatchObject({ status: 'running', done: 0 });
   });
 
+  it('adds cover and details.json to the series folder once a chapter is done', async () => {
+    stubFetch();
+    const h = hooks();
+    await runJob(
+      spec({ seriesFolder: 'mangashelf/example/Series _1_', gallery: { ...gallery, cover: 'https://cdn.example.com/cover.png' } }),
+      { ...h, hasFile: async () => false },
+    );
+    expect(h.saved.map((s) => s.filename).slice(-2)).toEqual([
+      'mangashelf/example/Series _1_/cover.png',
+      'mangashelf/example/Series _1_/details.json',
+    ]);
+  });
+
   it('downloads only the selected pages with their original numbers', async () => {
     stubFetch();
     const h = hooks();

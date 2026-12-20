@@ -42,6 +42,9 @@ export interface Gallery {
   ageRating?: string;
   /** Total chapters, once the series is finished. */
   count?: number;
+  /** Series cover image URL. */
+  cover?: string;
+  status?: 'ongoing' | 'completed' | 'hiatus' | 'cancelled';
   sourceUrl: string;
   /** Referer the image host expects; installs a header rule when set. */
   referer?: string;
@@ -160,6 +163,8 @@ export interface JobSpec {
   noHistory?: boolean;
   /** Cut webtoon strips into screen-sized pages (see lib/strips.ts). */
   splitStrips?: boolean;
+  /** Folder holding the series' chapters, where cover and details.json go (see `seriesFolderPath`). */
+  seriesFolder?: string;
   /**
    * `gallery` is a stub from a series listing without pages: the runner fetches the chapter
    * first. `pages` then picks from what it finds (empty: all) and `names` is filled in.

@@ -80,6 +80,8 @@ const AGE_RATING: Record<string, string> = {
   pornographic: 'Adults Only 18+',
 };
 
+const STATUSES = ['ongoing', 'completed', 'hiatus', 'cancelled'] as const;
+
 export function chapterIdFrom(url: URL): string | undefined {
   return CHAPTER_PATH.exec(url.pathname)?.[1]?.toLowerCase();
 }
@@ -104,14 +106,21 @@ function related<T>(relationships: Relationship[], type: string): T[] {
 const localized = (s: LocalizedString = {}, lang?: string): string | undefined =>
   (lang && s[lang]) || s.en || Object.values(s)[0];
 
-/** Author and artist names. They belong to the manga, not the chapter, so they need a second request. */
-async function creators(chapter: ChapterResponse, fetchJson: ExtractCtx['fetchJson']) {
+/** Authors, artists and cover. They belong to the manga, not the chapter, so they need a second request. */
+async function mangaDetails(chapter: ChapterResponse, fetchJson: ExtractCtx['fetchJson']) {
   const mangaId = chapter.data.relationships.find((r) => r.type === 'manga')?.id;
   if (!mangaId) return {};
   try {
-    const { data } = await fetchJson<MangaResponse>(`${API}/manga/${mangaId}?includes[]=author&includes[]=artist`);
+    const { data } = await fetchJson<MangaResponse>(
+      `${API}/manga/${mangaId}?includes[]=author&includes[]=artist&includes[]=cover_art`,
+    );
     const names = (type: string) => related<{ name: string }>(data.relationships, type).map((p) => p.name);
-    return { writers: names('author'), artists: names('artist') };
+    const coverFile = related<{ fileName?: string }>(data.relationships, 'cover_art')[0]?.fileName;
+    return {
+      writers: names('author'),
+      artists: names('artist'),
+      cover: coverFile ? `${UPLOADS}/covers/${mangaId}/${coverFile}` : undefined,
+    };
   } catch {
     // Only metadata; the chapter downloads fine without it.
     return {};
@@ -169,7 +178,7 @@ async function chapterGallery(
   const [chapter, home, people] = await Promise.all([
     chapterRequest,
     atHome(chapterId, fetchJson),
-    chapterRequest.then((c) => creators(c, fetchJson)),
+    chapterRequest.then((c) => mangaDetails(c, fetchJson)),
   ]);
   const attrs = chapter.data.attributes;
   if (attrs.externalUrl) throw new Error(`Chapter is hosted externally: ${attrs.externalUrl}`);
@@ -193,6 +202,7 @@ async function chapterGallery(
     // Themes, formats ("Long Strip") and content warnings.
     tags: tagNames((group) => group !== 'genre'),
     ageRating: AGE_RATING[manga?.contentRating ?? ''],
+    status: STATUSES.find((s) => s === manga?.status),
     count: manga?.status === 'completed' && /^\d+$/.test(lastChapter) ? Number(lastChapter) : undefined,
     sourceUrl,
     pages: pagesFromAtHome(home, quality),

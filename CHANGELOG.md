@@ -4,6 +4,7 @@
 
 ### Added
 - CBZ files list each page's size in ComicInfo.xml, so Komga and Kavita can spot two-page spreads
+- Series folders get a cover image (MangaDex) and a `details.json`, so Mihon's local source and Kavita show the cover, description and genres
 
 ### Changed
 - Pages from MangaDex@Home servers are reported back to MangaDex, as their API rules ask

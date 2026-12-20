@@ -64,6 +64,8 @@ describe('mangadex', () => {
       genres: ['Romance', 'Sports', 'Drama'],
       tags: [],
       count: 168,
+      status: 'completed',
+      cover: 'https://uploads.mangadex.org/covers/c86edee1-807b-4e17-b524-291ac7c2f650/0b1d2c3e-cover.jpg',
     });
     expect(gallery.summary).toMatch(/^There lives a man who has lost his memory/);
     expect(gallery.ageRating).toBeUndefined();

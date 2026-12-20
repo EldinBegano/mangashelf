@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chapterLabel, extensionFor, folderPath, imageSize, ownsFolder, pageNames, sanitizeSegment, sniffImage, stemFromUrl } from '../lib/naming';
+import { chapterLabel, extensionFor, folderPath, imageSize, ownsFolder, pageNames, sanitizeSegment, seriesFolderPath, sniffImage, stemFromUrl } from '../lib/naming';
 import type { Gallery } from '../lib/types';
 
 const gallery = (patch: Partial<Gallery> = {}): Gallery => ({
@@ -84,6 +84,22 @@ describe('ownsFolder', () => {
     ['{site}/{series}/{chapter}', { extractor: 'mangadex', chapter: undefined }, false],
   ])('%s, %o → %s', (template, g, expected) => {
     expect(ownsFolder(template, g)).toBe(expected);
+  });
+});
+
+describe('seriesFolderPath', () => {
+  it.each([
+    ['{site}/{series}/{chapter}', 'mangashelf/mangadex/Lost Man'],
+    ['{series} [{lang}]/{number:000}', 'mangashelf/Lost Man [en]'],
+    ['{site}/{series}', undefined],
+    ['{site}/{series} - {chapter}', undefined],
+    ['{site}/{chapter}', undefined],
+  ])('%s → %s', (template, expected) => {
+    expect(seriesFolderPath('mangashelf', template, gallery({ language: 'en', chapter: '1' }))).toBe(expected);
+  });
+
+  it('has no series folder for the generic picker', () => {
+    expect(seriesFolderPath('mangashelf', '{site}/{series}/{chapter}', gallery({ extractor: 'generic' }))).toBeUndefined();
   });
 });
 

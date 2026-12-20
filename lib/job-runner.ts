@@ -3,6 +3,7 @@ import { ChallengeError, fetchDocument, fetchJson, getExtractor, parseDocument }
 import { fetchImage } from './fetch-image';
 import { chapterLabel, imageSize, pageNames } from './naming';
 import { isStrip, pieceNames, splitStrip } from './strips';
+import { writeSeriesFiles } from './series-files';
 import { unscramble } from './tiles';
 import type { Gallery, GalleryPage, JobProgress, JobSpec } from './types';
 
@@ -10,8 +11,13 @@ import type { Gallery, GalleryPage, JobProgress, JobSpec } from './types';
 const REFRESH_INTERVAL_MS = 60_000;
 
 export interface JobHooks {
-  /** Persist one file under the downloads folder; resolves with its download id once it is written. */
-  save(blob: Blob, filename: string): Promise<number | undefined | void>;
+  /**
+   * Persist one file under the downloads folder; resolves with its download id once it is written.
+   * `replace` overrides the spec's choice.
+   */
+  save(blob: Blob, filename: string, replace?: boolean): Promise<number | undefined | void>;
+  /** Whether the download history has this file on disk. */
+  hasFile?(filename: string): Promise<boolean>;
   progress(p: JobProgress): void;
   /** Install what a resolved gallery's image hosts need (Referer rules) before fetching. */
   prepare?(gallery: Gallery): Promise<void>;
@@ -201,6 +207,11 @@ export async function runJob(spec: JobSpec, hooks: JobHooks): Promise<JobProgres
     }
     progress.status = progress.done === 0 ? 'error' : 'done';
     if (progress.done === 0) progress.error = 'No pages downloaded';
+    else if (spec.seriesFolder && hooks.hasFile) {
+      await writeSeriesFiles(gallery, spec.seriesFolder, hooks.hasFile, (b, f) => hooks.save(b, f, true)).catch((err) =>
+        console.warn('[mangashelf] series files not saved', err),
+      );
+    }
   } catch (err) {
     progress.status = signal.aborted ? 'cancelled' : 'error';
     if (!signal.aborted) progress.error = err instanceof Error ? err.message : String(err);

@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
-import { downloadAndWait } from '@/lib/downloads';
+import { downloadAndWait, hasDownloaded } from '@/lib/downloads';
 import {
   cancelJob,
   forgetPrivateJobs,
@@ -11,7 +11,7 @@ import {
   startJob,
 } from '@/lib/job-host';
 import { listen, type ScanFn, type ScanReply } from '@/lib/messages';
-import { folderPath, ownsFolder, pageNames, stemFromUrl } from '@/lib/naming';
+import { folderPath, ownsFolder, pageNames, seriesFolderPath, stemFromUrl } from '@/lib/naming';
 import { ensureRefererRules } from '@/lib/referer-rules';
 import { fetchHtmlInTab } from '@/lib/tab-fetch';
 import { cachedScan, cacheScan, forgetScan, richerScan } from '@/lib/scan-cache';
@@ -67,6 +67,7 @@ async function startDownload(
     incognito,
     noHistory,
     replace: ownsFolder(settings.folderTemplate, gallery),
+    seriesFolder: seriesFolderPath(settings.baseFolder, settings.folderTemplate, gallery),
     splitStrips: settings.splitStrips,
   };
   await ensureRefererRules(gallery);
@@ -91,6 +92,7 @@ async function startSeriesDownload(series: SeriesListing, chapters: ChapterRef[]
       incognito,
       resolve: true,
       replace: ownsFolder(settings.folderTemplate, gallery),
+      seriesFolder: seriesFolderPath(settings.baseFolder, settings.folderTemplate, gallery),
       splitStrips: settings.splitStrips,
     };
     await startJob(spec);
@@ -112,6 +114,7 @@ export default defineBackground({
       cancel: ({ id }) => cancelJob(id),
       retry: ({ id }) => retryJob(id),
       save: ({ url, filename, incognito, replace }) => downloadAndWait(url, filename, incognito, replace),
+      'has-file': ({ filename }) => hasDownloaded(filename),
       'job:progress': ({ progress }) => recordProgress(progress),
     });
     handleNotificationClicks();
